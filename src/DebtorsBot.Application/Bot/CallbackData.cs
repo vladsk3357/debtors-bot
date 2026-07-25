@@ -16,6 +16,7 @@ public static class CallbackData
     public const string EditFieldPrefix = "ef:";
     public const string ConfirmAdd = "add:confirm";
     public const string Cancel = "cancel";
+    public const string NavBack = "nav:back";
     public const string SkipNotes = "skip:notes";
     public const string UseDefaultsInterest = "int:defaults";
     public const string SettingsLanguagePrefix = "set:lang:";

@@ -56,6 +56,83 @@ public sealed class EditDebtWizard
         return EditMenu(summary, lang);
     }
 
+    public async Task<BotReply> StepBackAsync(
+        Domain.Entities.User user,
+        string lang,
+        ConversationState state,
+        CancellationToken ct)
+    {
+        if (!Guid.TryParse(state.Data.GetValueOrDefault("DebtId"), out var debtId))
+        {
+            await _state.ClearAsync(user.TelegramUserId, ct);
+            return new BotReply { Text = _localizer.Get(LocaleKeys.DebtNotFound, lang) };
+        }
+
+        if (state.Step is WizardSteps.Menu)
+        {
+            await _state.ClearAsync(user.TelegramUserId, ct);
+            var summary = await _debts.GetDebtAsync(user.TelegramUserId, debtId, ct);
+            if (summary is null)
+            {
+                return new BotReply
+                {
+                    Text = _localizer.Get(LocaleKeys.SteppedBack, lang),
+                    ReplyKeyboard = MainReplyKeyboard(lang)
+                };
+            }
+
+            return new BotReply
+            {
+                Text = _localizer.Get(LocaleKeys.SteppedBack, lang) + "\n" +
+                       _localizer.Get(
+                           LocaleKeys.DebtListItem,
+                           lang,
+                           summary.DebtorDisplayName,
+                           summary.Remaining,
+                           summary.Currency,
+                           summary.DueOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                           summary.TrackHealth switch
+                           {
+                               DebtTrackHealth.OnTrack => _localizer.Get(LocaleKeys.HealthOnTrack, lang),
+                               DebtTrackHealth.AtRisk => _localizer.Get(LocaleKeys.HealthAtRisk, lang),
+                               DebtTrackHealth.OffTrack => _localizer.Get(LocaleKeys.HealthOffTrack, lang),
+                               _ => throw new ArgumentOutOfRangeException(nameof(summary.TrackHealth), summary.TrackHealth, null)
+                           }),
+                InlineKeyboard = DebtActionKeyboard(summary, lang),
+                ReplyKeyboard = MainReplyKeyboard(lang)
+            };
+        }
+
+        if (state.Step is WizardSteps.FixedFee or WizardSteps.Percent)
+        {
+            state.Step = WizardSteps.Interest;
+            state.Data.Remove("InterestType");
+            await _state.SetAsync(user.TelegramUserId, state, ct: ct);
+            return new BotReply
+            {
+                Text = _localizer.Get(LocaleKeys.SteppedBack, lang) + "\n\n" +
+                       _localizer.Get(LocaleKeys.AddDebtAskInterest, lang),
+                InlineKeyboard = InterestKeyboard(lang)
+            };
+        }
+
+        state.Step = WizardSteps.Menu;
+        await _state.SetAsync(user.TelegramUserId, state, ct: ct);
+        var menuSummary = await _debts.GetDebtAsync(user.TelegramUserId, debtId, ct);
+        if (menuSummary is null)
+        {
+            await _state.ClearAsync(user.TelegramUserId, ct);
+            return new BotReply { Text = _localizer.Get(LocaleKeys.DebtNotFound, lang) };
+        }
+
+        var menu = EditMenu(menuSummary, lang);
+        return new BotReply
+        {
+            Text = _localizer.Get(LocaleKeys.SteppedBack, lang) + "\n\n" + menu.Text,
+            InlineKeyboard = menu.InlineKeyboard
+        };
+    }
+
     public async Task<BotReply> ContinueAsync(
         Domain.Entities.User user,
         string lang,
