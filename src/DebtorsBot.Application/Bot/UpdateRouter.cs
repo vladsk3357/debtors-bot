@@ -271,19 +271,34 @@ public sealed class UpdateRouter
                     return new BotReply { Text = _localizer.Get(LocaleKeys.AddDebtAskDebtor, lang) };
                 }
 
+                string? username = null;
+                string displayName;
                 if (raw.StartsWith('@'))
                 {
-                    state.Data["Username"] = raw.TrimStart('@');
-                    state.Data["DisplayName"] = raw.TrimStart('@');
+                    username = raw.TrimStart('@');
+                    displayName = username;
+                    state.Data["Username"] = username;
+                    state.Data["DisplayName"] = displayName;
                 }
                 else
                 {
-                    state.Data["DisplayName"] = raw;
+                    displayName = raw;
+                    state.Data["DisplayName"] = displayName;
                 }
 
                 state.Step = WizardSteps.Amount;
                 await _state.SetAsync(user.TelegramUserId, state, ct: ct);
-                return new BotReply { Text = _localizer.Get(LocaleKeys.AddDebtAskAmount, lang) };
+
+                var today = DateOnly.FromDateTime(DateTime.UtcNow);
+                var trust = await _debts.GetLendingTrustAsync(
+                    user.TelegramUserId,
+                    displayName,
+                    username,
+                    today,
+                    ct);
+                var trustText = FormatLendingTrust(trust, lang);
+                var askAmount = _localizer.Get(LocaleKeys.AddDebtAskAmount, lang);
+                return new BotReply { Text = $"{trustText}\n\n{askAmount}" };
             }
             case WizardSteps.Amount:
             {
@@ -562,7 +577,7 @@ public sealed class UpdateRouter
         {
             new BotButton
             {
-                Text = $"[{HealthLabel(d.TrackHealth, lang)}] {d.DebtorDisplayName}: {d.Remaining} {d.Currency}",
+                Text = $"{HealthEmoji(d.TrackHealth)} {d.DebtorDisplayName}: {d.Remaining} {d.Currency}",
                 CallbackData = forPayment ? $"{CallbackData.PayPrefix}{d.Id}" : $"{CallbackData.DebtPrefix}{d.Id}"
             }
         }).ToList();
@@ -646,7 +661,7 @@ public sealed class UpdateRouter
         {
             new BotButton
             {
-                Text = $"[{HealthLabel(d.TrackHealth, lang)}] {d.DebtorDisplayName}",
+                Text = $"{HealthEmoji(d.TrackHealth)} {d.DebtorDisplayName}: {d.Remaining} {d.Currency}",
                 CallbackData = $"{CallbackData.DebtPrefix}{d.Id}"
             }
         }).ToList();
@@ -678,6 +693,15 @@ public sealed class UpdateRouter
             _ => throw new ArgumentOutOfRangeException(nameof(health), health, null)
         };
 
+    private static string HealthEmoji(DebtTrackHealth health) =>
+        health switch
+        {
+            DebtTrackHealth.OnTrack => "🟢",
+            DebtTrackHealth.AtRisk => "🟡",
+            DebtTrackHealth.OffTrack => "🔴",
+            _ => throw new ArgumentOutOfRangeException(nameof(health), health, null)
+        };
+
     private BotReply NotesPrompt(string lang) => new()
     {
         Text = _localizer.Get(LocaleKeys.AddDebtAskNotes, lang),
@@ -686,6 +710,55 @@ public sealed class UpdateRouter
             [new BotButton { Text = _localizer.Get(LocaleKeys.Skip, lang), CallbackData = CallbackData.SkipNotes }]
         ]
     };
+
+    private string FormatLendingTrust(LendingTrustAdvice advice, string lang)
+    {
+        var verdictKey = advice.Verdict switch
+        {
+            LendingTrustVerdict.Unknown => LocaleKeys.TrustUnknown,
+            LendingTrustVerdict.WorthIt => LocaleKeys.TrustWorthIt,
+            LendingTrustVerdict.Caution => LocaleKeys.TrustCaution,
+            LendingTrustVerdict.NotRecommended => LocaleKeys.TrustNotRecommended,
+            _ => throw new ArgumentOutOfRangeException(nameof(advice), advice.Verdict, null)
+        };
+
+        var header = _localizer.Get(
+            LocaleKeys.TrustHeader,
+            lang,
+            _localizer.Get(verdictKey, lang));
+
+        var lines = new List<string> { header };
+        foreach (var reason in advice.Reasons)
+        {
+            lines.Add("• " + FormatTrustReason(reason, advice, lang));
+        }
+
+        return string.Join('\n', lines);
+    }
+
+    private string FormatTrustReason(LendingTrustReasonCode reason, LendingTrustAdvice advice, string lang) =>
+        reason switch
+        {
+            LendingTrustReasonCode.NoHistory =>
+                _localizer.Get(LocaleKeys.TrustReasonNoHistory, lang),
+            LendingTrustReasonCode.HasOverdueOpen =>
+                _localizer.Get(LocaleKeys.TrustReasonHasOverdueOpen, lang, advice.OverdueOpenCount),
+            LendingTrustReasonCode.HasOpenDebts =>
+                _localizer.Get(LocaleKeys.TrustReasonHasOpenDebts, lang, advice.OpenActiveCount),
+            LendingTrustReasonCode.LateRepayments =>
+                _localizer.Get(
+                    LocaleKeys.TrustReasonLateRepayments,
+                    lang,
+                    advice.LatePaidCount,
+                    advice.AverageLateDaysAmongLate ?? 0),
+            LendingTrustReasonCode.StrongOnTimeHistory =>
+                _localizer.Get(
+                    LocaleKeys.TrustReasonStrongOnTimeHistory,
+                    lang,
+                    advice.OnTimePaidCount,
+                    advice.PaidCount),
+            _ => throw new ArgumentOutOfRangeException(nameof(reason), reason, null)
+        };
 
     private BotReply ConfirmAddDebt(ConversationState state, string lang)
     {
@@ -731,9 +804,9 @@ public sealed class UpdateRouter
                 new BotButton { Text = "Українська", CallbackData = CallbackData.SettingsLanguagePrefix + "uk" }
             ],
             [
-                new BotButton { Text = "UAH", CallbackData = CallbackData.SettingsCurrencyPrefix + "UAH" },
-                new BotButton { Text = "EUR", CallbackData = CallbackData.SettingsCurrencyPrefix + "EUR" },
-                new BotButton { Text = "USD", CallbackData = CallbackData.SettingsCurrencyPrefix + "USD" }
+                new BotButton { Text = "₴ UAH", CallbackData = CallbackData.SettingsCurrencyPrefix + "UAH" },
+                new BotButton { Text = "€ EUR", CallbackData = CallbackData.SettingsCurrencyPrefix + "EUR" },
+                new BotButton { Text = "$ USD", CallbackData = CallbackData.SettingsCurrencyPrefix + "USD" }
             ],
             [
                 new BotButton { Text = _localizer.Get(LocaleKeys.InterestNone, lang), CallbackData = CallbackData.SettingsInterestPrefix + InterestType.None },
@@ -754,9 +827,9 @@ public sealed class UpdateRouter
     private IReadOnlyList<IReadOnlyList<BotButton>> CurrencyKeyboard() =>
     [
         [
-            new BotButton { Text = "UAH", CallbackData = CallbackData.CurrencyPrefix + "UAH" },
-            new BotButton { Text = "EUR", CallbackData = CallbackData.CurrencyPrefix + "EUR" },
-            new BotButton { Text = "USD", CallbackData = CallbackData.CurrencyPrefix + "USD" }
+            new BotButton { Text = "₴ UAH", CallbackData = CallbackData.CurrencyPrefix + "UAH" },
+            new BotButton { Text = "€ EUR", CallbackData = CallbackData.CurrencyPrefix + "EUR" },
+            new BotButton { Text = "$ USD", CallbackData = CallbackData.CurrencyPrefix + "USD" }
         ]
     ];
 

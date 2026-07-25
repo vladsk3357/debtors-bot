@@ -446,9 +446,9 @@ public sealed class EditDebtWizard
     private IReadOnlyList<IReadOnlyList<BotButton>> CurrencyKeyboard() =>
     [
         [
-            new BotButton { Text = "UAH", CallbackData = CallbackData.CurrencyPrefix + "UAH" },
-            new BotButton { Text = "EUR", CallbackData = CallbackData.CurrencyPrefix + "EUR" },
-            new BotButton { Text = "USD", CallbackData = CallbackData.CurrencyPrefix + "USD" }
+            new BotButton { Text = "₴ UAH", CallbackData = CallbackData.CurrencyPrefix + "UAH" },
+            new BotButton { Text = "€ EUR", CallbackData = CallbackData.CurrencyPrefix + "EUR" },
+            new BotButton { Text = "$ USD", CallbackData = CallbackData.CurrencyPrefix + "USD" }
         ]
     ];
 
