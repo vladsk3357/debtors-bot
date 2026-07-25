@@ -1,0 +1,322 @@
+using DebtorsBot.Application.Abstractions;
+using DebtorsBot.Domain.Entities;
+using DebtorsBot.Domain.Enums;
+using DebtorsBot.Domain.Services;
+using DebtorsBot.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+
+namespace DebtorsBot.Infrastructure.Services;
+
+public sealed class UserService : IUserService
+{
+    private readonly AppDbContext _db;
+
+    public UserService(AppDbContext db)
+    {
+        _db = db;
+    }
+
+    public async Task<User> GetOrCreateAsync(long telegramUserId, string? languageCode, CancellationToken ct = default)
+    {
+        var user = await _db.Users.FirstOrDefaultAsync(u => u.TelegramUserId == telegramUserId, ct);
+        if (user is not null)
+        {
+            return user;
+        }
+
+        user = new User
+        {
+            TelegramUserId = telegramUserId,
+            Language = NormalizeLanguage(languageCode)
+        };
+        _db.Users.Add(user);
+        await _db.SaveChangesAsync(ct);
+        return user;
+    }
+
+    public async Task<User?> GetAsync(long telegramUserId, CancellationToken ct = default) =>
+        await _db.Users.FirstOrDefaultAsync(u => u.TelegramUserId == telegramUserId, ct);
+
+    public async Task UpdateSettingsAsync(long telegramUserId, Action<User> update, CancellationToken ct = default)
+    {
+        var user = await GetOrCreateAsync(telegramUserId, null, ct);
+        update(user);
+        await _db.SaveChangesAsync(ct);
+    }
+
+    private static string? NormalizeLanguage(string? languageCode)
+    {
+        if (string.IsNullOrWhiteSpace(languageCode))
+        {
+            return null;
+        }
+
+        return languageCode.StartsWith("uk", StringComparison.OrdinalIgnoreCase) ? "uk" : "en";
+    }
+}
+
+public sealed class DebtService : IDebtService
+{
+    private readonly AppDbContext _db;
+
+    public DebtService(AppDbContext db)
+    {
+        _db = db;
+    }
+
+    public async Task<Debt> CreateDebtAsync(
+        long ownerTelegramUserId,
+        string displayName,
+        string? telegramUsername,
+        decimal principal,
+        CurrencyCode currency,
+        DateOnly borrowedOn,
+        DateOnly dueOn,
+        InterestType interestType,
+        decimal interestRate,
+        decimal feeAmount,
+        string? notes,
+        CancellationToken ct = default)
+    {
+        Debtor? debtor = null;
+        if (!string.IsNullOrWhiteSpace(telegramUsername))
+        {
+            var username = telegramUsername.Trim().TrimStart('@');
+            debtor = await _db.Debtors.FirstOrDefaultAsync(
+                d => d.OwnerTelegramUserId == ownerTelegramUserId && d.TelegramUsername == username,
+                ct);
+        }
+
+        if (debtor is null)
+        {
+            debtor = await _db.Debtors.FirstOrDefaultAsync(
+                d => d.OwnerTelegramUserId == ownerTelegramUserId
+                     && d.TelegramUsername == null
+                     && d.DisplayName == displayName,
+                ct);
+        }
+
+        if (debtor is null)
+        {
+            debtor = new Debtor
+            {
+                OwnerTelegramUserId = ownerTelegramUserId,
+                DisplayName = displayName.Trim(),
+                TelegramUsername = string.IsNullOrWhiteSpace(telegramUsername)
+                    ? null
+                    : telegramUsername.Trim().TrimStart('@')
+            };
+            _db.Debtors.Add(debtor);
+        }
+        else
+        {
+            debtor.DisplayName = displayName.Trim();
+            if (!string.IsNullOrWhiteSpace(telegramUsername))
+            {
+                debtor.TelegramUsername = telegramUsername.Trim().TrimStart('@');
+            }
+        }
+
+        var debt = new Debt
+        {
+            OwnerTelegramUserId = ownerTelegramUserId,
+            Debtor = debtor,
+            Principal = principal,
+            Currency = currency,
+            BorrowedOn = borrowedOn,
+            DueOn = dueOn,
+            InterestType = interestType,
+            InterestRate = interestRate,
+            FeeAmount = feeAmount,
+            Notes = notes,
+            Status = DebtStatus.Open
+        };
+
+        _db.Debts.Add(debt);
+        await _db.SaveChangesAsync(ct);
+        return debt;
+    }
+
+    public async Task<IReadOnlyList<DebtSummary>> ListOpenDebtsAsync(long ownerTelegramUserId, CancellationToken ct = default)
+    {
+        var debts = await _db.Debts
+            .AsNoTracking()
+            .Include(d => d.Debtor)
+            .Include(d => d.Payments)
+            .Where(d => d.OwnerTelegramUserId == ownerTelegramUserId
+                        && (d.Status == DebtStatus.Open || d.Status == DebtStatus.PartiallyPaid))
+            .OrderBy(d => d.DueOn)
+            .ToListAsync(ct);
+
+        return debts.Select(ToSummary).ToList();
+    }
+
+    public async Task<DebtSummary?> GetDebtAsync(long ownerTelegramUserId, Guid debtId, CancellationToken ct = default)
+    {
+        var debt = await _db.Debts
+            .AsNoTracking()
+            .Include(d => d.Debtor)
+            .Include(d => d.Payments)
+            .FirstOrDefaultAsync(d => d.Id == debtId && d.OwnerTelegramUserId == ownerTelegramUserId, ct);
+
+        return debt is null ? null : ToSummary(debt);
+    }
+
+    public async Task<DebtSummary?> RecordPaymentAsync(
+        long ownerTelegramUserId,
+        Guid debtId,
+        decimal amount,
+        string? note,
+        CancellationToken ct = default)
+    {
+        var debt = await _db.Debts
+            .Include(d => d.Debtor)
+            .Include(d => d.Payments)
+            .FirstOrDefaultAsync(d => d.Id == debtId && d.OwnerTelegramUserId == ownerTelegramUserId, ct);
+
+        if (debt is null || debt.Status is DebtStatus.Cancelled or DebtStatus.Paid)
+        {
+            return null;
+        }
+
+        debt.Payments.Add(new Payment
+        {
+            DebtId = debt.Id,
+            Amount = amount,
+            Note = note
+        });
+
+        debt.Status = DebtBalanceCalculator.ResolveStatus(debt);
+        debt.UpdatedAt = DateTimeOffset.UtcNow;
+        await _db.SaveChangesAsync(ct);
+        return ToSummary(debt);
+    }
+
+    public async Task<DebtSummary?> MarkPaidAsync(long ownerTelegramUserId, Guid debtId, CancellationToken ct = default)
+    {
+        var debt = await _db.Debts
+            .Include(d => d.Debtor)
+            .Include(d => d.Payments)
+            .FirstOrDefaultAsync(d => d.Id == debtId && d.OwnerTelegramUserId == ownerTelegramUserId, ct);
+
+        if (debt is null || debt.Status == DebtStatus.Cancelled)
+        {
+            return null;
+        }
+
+        var remaining = DebtBalanceCalculator.Remaining(debt);
+        if (remaining > 0)
+        {
+            debt.Payments.Add(new Payment
+            {
+                DebtId = debt.Id,
+                Amount = remaining,
+                Note = "Marked paid"
+            });
+        }
+
+        debt.Status = DebtStatus.Paid;
+        debt.UpdatedAt = DateTimeOffset.UtcNow;
+        await _db.SaveChangesAsync(ct);
+        return ToSummary(debt);
+    }
+
+    public async Task<IReadOnlyList<DebtReminderCandidate>> GetReminderCandidatesAsync(
+        DateOnly todayUtc,
+        CancellationToken ct = default)
+    {
+        var openStatuses = new[] { DebtStatus.Open, DebtStatus.PartiallyPaid };
+        var debts = await _db.Debts
+            .AsNoTracking()
+            .Include(d => d.Debtor)
+            .Include(d => d.Payments)
+            .Include(d => d.Owner)
+            .Where(d => openStatuses.Contains(d.Status))
+            .ToListAsync(ct);
+
+        var candidates = new List<DebtReminderCandidate>();
+        foreach (var debt in debts)
+        {
+            ReminderKind? kind = null;
+            if (debt.DueOn == todayUtc.AddDays(3))
+            {
+                kind = ReminderKind.DueInThreeDays;
+            }
+            else if (debt.DueOn == todayUtc)
+            {
+                kind = ReminderKind.DueToday;
+            }
+            else if (debt.DueOn < todayUtc)
+            {
+                kind = ReminderKind.Overdue;
+            }
+
+            if (kind is null)
+            {
+                continue;
+            }
+
+            candidates.Add(new DebtReminderCandidate(
+                debt.Id,
+                debt.OwnerTelegramUserId,
+                debt.Owner.Language,
+                debt.Owner.TimeZone,
+                debt.Debtor.DisplayName,
+                DebtBalanceCalculator.Remaining(debt),
+                debt.Currency,
+                debt.DueOn,
+                kind.Value));
+        }
+
+        return candidates;
+    }
+
+    public async Task<bool> TryLogReminderAsync(
+        Guid debtId,
+        ReminderKind kind,
+        DateOnly reminderDate,
+        CancellationToken ct = default)
+    {
+        var exists = await _db.ReminderLogs.AnyAsync(
+            r => r.DebtId == debtId && r.Kind == kind && r.ReminderDate == reminderDate,
+            ct);
+        if (exists)
+        {
+            return false;
+        }
+
+        _db.ReminderLogs.Add(new ReminderLog
+        {
+            DebtId = debtId,
+            Kind = kind,
+            ReminderDate = reminderDate
+        });
+
+        try
+        {
+            await _db.SaveChangesAsync(ct);
+            return true;
+        }
+        catch (DbUpdateException)
+        {
+            return false;
+        }
+    }
+
+    private static DebtSummary ToSummary(Debt debt) =>
+        new(
+            debt.Id,
+            debt.Debtor.DisplayName,
+            debt.Debtor.TelegramUsername,
+            debt.Principal,
+            DebtBalanceCalculator.TotalOwed(debt),
+            DebtBalanceCalculator.Remaining(debt),
+            debt.Currency,
+            debt.BorrowedOn,
+            debt.DueOn,
+            debt.Status,
+            debt.InterestType,
+            debt.InterestRate,
+            debt.FeeAmount,
+            debt.Notes);
+}

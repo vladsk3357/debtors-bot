@@ -1,0 +1,15 @@
+# Architecture Decision Records
+
+This folder captures significant technical decisions for Debtors Bot.
+
+| ADR | Title | Status |
+| --- | --- | --- |
+| [0001](0001-single-process-layered-architecture.md) | Single-process layered ASP.NET Core architecture | Accepted |
+| [0002](0002-postgres-over-supabase-client.md) | Postgres as source of truth; Supabase optional later | Accepted |
+| [0003](0003-redis-wizard-state-and-hangfire.md) | Redis for wizard state and Hangfire job storage | Accepted |
+| [0004](0004-custom-fsm-over-bot-frameworks.md) | Custom conversation FSM with Telegram.Bot | Accepted |
+| [0005](0005-hybrid-telegram-ux.md) | Hybrid keyboards + multi-step wizards | Accepted |
+| [0006](0006-interest-fees-per-debt.md) | Interest/fees per debt with user defaults | Accepted |
+| [0007](0007-long-polling-dev-webhook-prod.md) | Long polling in Development, webhook in Production | Accepted |
+| [0008](0008-telegram-identity-and-isolation.md) | Telegram user id isolation; no debtor messaging | Accepted |
+| [0009](0009-i18n-uk-en.md) | Ukrainian and English localization | Accepted |

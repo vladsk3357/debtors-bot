@@ -1,0 +1,717 @@
+using System.Globalization;
+using DebtorsBot.Application.Abstractions;
+using DebtorsBot.Application.Localization;
+using DebtorsBot.Domain.Enums;
+
+namespace DebtorsBot.Application.Bot;
+
+public sealed class UpdateRouter
+{
+    private readonly IUserService _users;
+    private readonly IDebtService _debts;
+    private readonly IConversationStateStore _state;
+    private readonly IBotLocalizer _localizer;
+
+    public UpdateRouter(
+        IUserService users,
+        IDebtService debts,
+        IConversationStateStore state,
+        IBotLocalizer localizer)
+    {
+        _users = users;
+        _debts = debts;
+        _state = state;
+        _localizer = localizer;
+    }
+
+    public async Task<BotReply> HandleAsync(BotUpdate update, CancellationToken ct = default)
+    {
+        var user = await _users.GetOrCreateAsync(update.TelegramUserId, update.LanguageCode, ct);
+        var lang = user.Language ?? update.LanguageCode ?? "en";
+
+        if (IsCancel(update))
+        {
+            await _state.ClearAsync(update.TelegramUserId, ct);
+            return MainMenu(lang);
+        }
+
+        var state = await _state.GetAsync(update.TelegramUserId, ct);
+        if (state is not null)
+        {
+            return await ContinueWizardAsync(user, lang, state, update, ct);
+        }
+
+        if (update.CallbackData is not null)
+        {
+            return await HandleCallbackAsync(user, lang, update, ct);
+        }
+
+        var text = update.Text?.Trim() ?? string.Empty;
+        if (text.StartsWith("/start", StringComparison.OrdinalIgnoreCase) ||
+            text.StartsWith("/help", StringComparison.OrdinalIgnoreCase) ||
+            text.Length == 0)
+        {
+            return WelcomeMenu(lang);
+        }
+
+        if (MatchesMenu(text, lang, LocaleKeys.MenuAddDebt) || text.Equals("/add", StringComparison.OrdinalIgnoreCase))
+        {
+            return await StartAddDebtAsync(update.TelegramUserId, lang, ct);
+        }
+
+        if (MatchesMenu(text, lang, LocaleKeys.MenuMyDebts) || text.Equals("/debts", StringComparison.OrdinalIgnoreCase))
+        {
+            return await ListDebtsAsync(user.TelegramUserId, lang, forPayment: false, ct);
+        }
+
+        if (MatchesMenu(text, lang, LocaleKeys.MenuRecordPayment) || text.Equals("/pay", StringComparison.OrdinalIgnoreCase))
+        {
+            return await ListDebtsAsync(user.TelegramUserId, lang, forPayment: true, ct);
+        }
+
+        if (MatchesMenu(text, lang, LocaleKeys.MenuSettings) || text.Equals("/settings", StringComparison.OrdinalIgnoreCase))
+        {
+            return SettingsMenu(lang);
+        }
+
+        return new BotReply
+        {
+            Text = _localizer.Get(LocaleKeys.UnknownCommand, lang),
+            ReplyKeyboard = MainReplyKeyboard(lang)
+        };
+    }
+
+    private async Task<BotReply> HandleCallbackAsync(
+        Domain.Entities.User user,
+        string lang,
+        BotUpdate update,
+        CancellationToken ct)
+    {
+        var data = update.CallbackData!;
+
+        if (data == CallbackData.MenuAdd)
+        {
+            return await StartAddDebtAsync(user.TelegramUserId, lang, ct);
+        }
+
+        if (data == CallbackData.MenuList)
+        {
+            return await ListDebtsAsync(user.TelegramUserId, lang, forPayment: false, ct);
+        }
+
+        if (data == CallbackData.MenuPay)
+        {
+            return await ListDebtsAsync(user.TelegramUserId, lang, forPayment: true, ct);
+        }
+
+        if (data == CallbackData.MenuSettings)
+        {
+            return SettingsMenu(lang);
+        }
+
+        if (data.StartsWith(CallbackData.SettingsLanguagePrefix, StringComparison.Ordinal))
+        {
+            var code = data[CallbackData.SettingsLanguagePrefix.Length..];
+            await _users.UpdateSettingsAsync(user.TelegramUserId, u => u.Language = code, ct);
+            return new BotReply
+            {
+                Text = _localizer.Get(LocaleKeys.LanguageSet, code),
+                ReplyKeyboard = MainReplyKeyboard(code)
+            };
+        }
+
+        if (data.StartsWith(CallbackData.SettingsCurrencyPrefix, StringComparison.Ordinal))
+        {
+            var code = data[CallbackData.SettingsCurrencyPrefix.Length..];
+            if (Enum.TryParse<CurrencyCode>(code, true, out var currency))
+            {
+                await _users.UpdateSettingsAsync(user.TelegramUserId, u => u.DefaultCurrency = currency, ct);
+            }
+
+            return new BotReply
+            {
+                Text = _localizer.Get(LocaleKeys.CurrencySet, lang, code.ToUpperInvariant()),
+                ReplyKeyboard = MainReplyKeyboard(lang)
+            };
+        }
+
+        if (data.StartsWith(CallbackData.SettingsInterestPrefix, StringComparison.Ordinal))
+        {
+            var code = data[CallbackData.SettingsInterestPrefix.Length..];
+            if (Enum.TryParse<InterestType>(code, true, out var interest))
+            {
+                await _users.UpdateSettingsAsync(user.TelegramUserId, u => u.DefaultInterestType = interest, ct);
+            }
+
+            return new BotReply
+            {
+                Text = _localizer.Get(LocaleKeys.InterestSet, lang, code),
+                ReplyKeyboard = MainReplyKeyboard(lang)
+            };
+        }
+
+        if (data.StartsWith(CallbackData.PayPrefix, StringComparison.Ordinal))
+        {
+            if (!Guid.TryParse(data[CallbackData.PayPrefix.Length..], out var debtId))
+            {
+                return new BotReply { Text = _localizer.Get(LocaleKeys.DebtNotFound, lang) };
+            }
+
+            var state = new ConversationState
+            {
+                Wizard = WizardNames.RecordPayment,
+                Step = WizardSteps.PaymentAmount,
+                Data = { ["DebtId"] = debtId.ToString() }
+            };
+            await _state.SetAsync(user.TelegramUserId, state, ct: ct);
+            return new BotReply { Text = _localizer.Get(LocaleKeys.PaymentAskAmount, lang) };
+        }
+
+        if (data.StartsWith(CallbackData.MarkPaidPrefix, StringComparison.Ordinal))
+        {
+            if (!Guid.TryParse(data[CallbackData.MarkPaidPrefix.Length..], out var debtId))
+            {
+                return new BotReply { Text = _localizer.Get(LocaleKeys.DebtNotFound, lang) };
+            }
+
+            var summary = await _debts.MarkPaidAsync(user.TelegramUserId, debtId, ct);
+            if (summary is null)
+            {
+                return new BotReply { Text = _localizer.Get(LocaleKeys.DebtNotFound, lang) };
+            }
+
+            return new BotReply
+            {
+                Text = _localizer.Get(LocaleKeys.DebtMarkedPaid, lang, summary.DebtorDisplayName),
+                ReplyKeyboard = MainReplyKeyboard(lang)
+            };
+        }
+
+        if (data.StartsWith(CallbackData.DebtPrefix, StringComparison.Ordinal))
+        {
+            if (!Guid.TryParse(data[CallbackData.DebtPrefix.Length..], out var debtId))
+            {
+                return new BotReply { Text = _localizer.Get(LocaleKeys.DebtNotFound, lang) };
+            }
+
+            var summary = await _debts.GetDebtAsync(user.TelegramUserId, debtId, ct);
+            if (summary is null)
+            {
+                return new BotReply { Text = _localizer.Get(LocaleKeys.DebtNotFound, lang) };
+            }
+
+            return DebtDetails(summary, lang);
+        }
+
+        return WelcomeMenu(lang);
+    }
+
+    private async Task<BotReply> ContinueWizardAsync(
+        Domain.Entities.User user,
+        string lang,
+        ConversationState state,
+        BotUpdate update,
+        CancellationToken ct)
+    {
+        return state.Wizard switch
+        {
+            WizardNames.AddDebt => await ContinueAddDebtAsync(user, lang, state, update, ct),
+            WizardNames.RecordPayment => await ContinuePaymentAsync(user, lang, state, update, ct),
+            _ => WelcomeMenu(lang)
+        };
+    }
+
+    private async Task<BotReply> StartAddDebtAsync(long telegramUserId, string lang, CancellationToken ct)
+    {
+        await _state.SetAsync(telegramUserId, new ConversationState
+        {
+            Wizard = WizardNames.AddDebt,
+            Step = WizardSteps.Debtor
+        }, ct: ct);
+
+        return new BotReply { Text = _localizer.Get(LocaleKeys.AddDebtAskDebtor, lang) };
+    }
+
+    private async Task<BotReply> ContinueAddDebtAsync(
+        Domain.Entities.User user,
+        string lang,
+        ConversationState state,
+        BotUpdate update,
+        CancellationToken ct)
+    {
+        switch (state.Step)
+        {
+            case WizardSteps.Debtor:
+            {
+                var raw = update.Text?.Trim();
+                if (string.IsNullOrWhiteSpace(raw))
+                {
+                    return new BotReply { Text = _localizer.Get(LocaleKeys.AddDebtAskDebtor, lang) };
+                }
+
+                if (raw.StartsWith('@'))
+                {
+                    state.Data["Username"] = raw.TrimStart('@');
+                    state.Data["DisplayName"] = raw.TrimStart('@');
+                }
+                else
+                {
+                    state.Data["DisplayName"] = raw;
+                }
+
+                state.Step = WizardSteps.Amount;
+                await _state.SetAsync(user.TelegramUserId, state, ct: ct);
+                return new BotReply { Text = _localizer.Get(LocaleKeys.AddDebtAskAmount, lang) };
+            }
+            case WizardSteps.Amount:
+            {
+                if (!TryParseAmount(update.Text, out var amount))
+                {
+                    return new BotReply { Text = _localizer.Get(LocaleKeys.InvalidAmount, lang) };
+                }
+
+                state.Data["Amount"] = amount.ToString(CultureInfo.InvariantCulture);
+                state.Step = WizardSteps.Currency;
+                await _state.SetAsync(user.TelegramUserId, state, ct: ct);
+                return new BotReply
+                {
+                    Text = _localizer.Get(LocaleKeys.AddDebtAskCurrency, lang),
+                    InlineKeyboard = CurrencyKeyboard()
+                };
+            }
+            case WizardSteps.Currency:
+            {
+                var currency = update.CallbackData?.StartsWith(CallbackData.CurrencyPrefix) == true
+                    ? update.CallbackData[CallbackData.CurrencyPrefix.Length..]
+                    : update.Text;
+
+                if (!Enum.TryParse<CurrencyCode>(currency, true, out var code))
+                {
+                    return new BotReply
+                    {
+                        Text = _localizer.Get(LocaleKeys.AddDebtAskCurrency, lang),
+                        InlineKeyboard = CurrencyKeyboard()
+                    };
+                }
+
+                state.Data["Currency"] = code.ToString();
+                state.Step = WizardSteps.BorrowedOn;
+                await _state.SetAsync(user.TelegramUserId, state, ct: ct);
+                return new BotReply
+                {
+                    Text = _localizer.Get(LocaleKeys.AddDebtAskBorrowedOn, lang),
+                    InlineKeyboard =
+                    [
+                        [new BotButton { Text = _localizer.Get(LocaleKeys.Today, lang), CallbackData = CallbackData.DateToday }]
+                    ]
+                };
+            }
+            case WizardSteps.BorrowedOn:
+            {
+                if (!TryParseDate(update, out var date))
+                {
+                    return new BotReply
+                    {
+                        Text = _localizer.Get(LocaleKeys.InvalidDate, lang),
+                        InlineKeyboard =
+                        [
+                            [new BotButton { Text = _localizer.Get(LocaleKeys.Today, lang), CallbackData = CallbackData.DateToday }]
+                        ]
+                    };
+                }
+
+                state.Data["BorrowedOn"] = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                state.Step = WizardSteps.DueOn;
+                await _state.SetAsync(user.TelegramUserId, state, ct: ct);
+                return new BotReply
+                {
+                    Text = _localizer.Get(LocaleKeys.AddDebtAskDueOn, lang),
+                    InlineKeyboard =
+                    [
+                        [new BotButton { Text = _localizer.Get(LocaleKeys.Today, lang), CallbackData = CallbackData.DateToday }]
+                    ]
+                };
+            }
+            case WizardSteps.DueOn:
+            {
+                if (!TryParseDate(update, out var date))
+                {
+                    return new BotReply
+                    {
+                        Text = _localizer.Get(LocaleKeys.InvalidDate, lang),
+                        InlineKeyboard =
+                        [
+                            [new BotButton { Text = _localizer.Get(LocaleKeys.Today, lang), CallbackData = CallbackData.DateToday }]
+                        ]
+                    };
+                }
+
+                state.Data["DueOn"] = date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                state.Step = WizardSteps.Interest;
+                await _state.SetAsync(user.TelegramUserId, state, ct: ct);
+                return new BotReply
+                {
+                    Text = _localizer.Get(LocaleKeys.AddDebtAskInterest, lang),
+                    InlineKeyboard = InterestKeyboard(lang)
+                };
+            }
+            case WizardSteps.Interest:
+            {
+                if (update.CallbackData == CallbackData.UseDefaultsInterest)
+                {
+                    state.Data["InterestType"] = user.DefaultInterestType.ToString();
+                    state.Data["InterestRate"] = user.DefaultInterestRate.ToString(CultureInfo.InvariantCulture);
+                    state.Data["FeeAmount"] = user.DefaultFeeAmount.ToString(CultureInfo.InvariantCulture);
+                    state.Step = WizardSteps.Notes;
+                    await _state.SetAsync(user.TelegramUserId, state, ct: ct);
+                    return NotesPrompt(lang);
+                }
+
+                var interestRaw = update.CallbackData?.StartsWith(CallbackData.InterestPrefix) == true
+                    ? update.CallbackData[CallbackData.InterestPrefix.Length..]
+                    : update.Text;
+
+                if (!Enum.TryParse<InterestType>(interestRaw, true, out var interestType))
+                {
+                    return new BotReply
+                    {
+                        Text = _localizer.Get(LocaleKeys.AddDebtAskInterest, lang),
+                        InlineKeyboard = InterestKeyboard(lang)
+                    };
+                }
+
+                state.Data["InterestType"] = interestType.ToString();
+                if (interestType == InterestType.FixedFee)
+                {
+                    state.Step = WizardSteps.FixedFee;
+                    await _state.SetAsync(user.TelegramUserId, state, ct: ct);
+                    return new BotReply { Text = _localizer.Get(LocaleKeys.AskFixedFee, lang) };
+                }
+
+                if (interestType == InterestType.PercentOfPrincipal)
+                {
+                    state.Step = WizardSteps.Percent;
+                    await _state.SetAsync(user.TelegramUserId, state, ct: ct);
+                    return new BotReply { Text = _localizer.Get(LocaleKeys.AskPercent, lang) };
+                }
+
+                state.Data["InterestRate"] = "0";
+                state.Data["FeeAmount"] = "0";
+                state.Step = WizardSteps.Notes;
+                await _state.SetAsync(user.TelegramUserId, state, ct: ct);
+                return NotesPrompt(lang);
+            }
+            case WizardSteps.FixedFee:
+            {
+                if (!TryParseAmount(update.Text, out var fee))
+                {
+                    return new BotReply { Text = _localizer.Get(LocaleKeys.InvalidAmount, lang) };
+                }
+
+                state.Data["FeeAmount"] = fee.ToString(CultureInfo.InvariantCulture);
+                state.Data["InterestRate"] = "0";
+                state.Step = WizardSteps.Notes;
+                await _state.SetAsync(user.TelegramUserId, state, ct: ct);
+                return NotesPrompt(lang);
+            }
+            case WizardSteps.Percent:
+            {
+                if (!TryParseAmount(update.Text, out var rate))
+                {
+                    return new BotReply { Text = _localizer.Get(LocaleKeys.InvalidAmount, lang) };
+                }
+
+                state.Data["InterestRate"] = rate.ToString(CultureInfo.InvariantCulture);
+                state.Data["FeeAmount"] = "0";
+                state.Step = WizardSteps.Notes;
+                await _state.SetAsync(user.TelegramUserId, state, ct: ct);
+                return NotesPrompt(lang);
+            }
+            case WizardSteps.Notes:
+            {
+                if (update.CallbackData == CallbackData.SkipNotes)
+                {
+                    state.Data["Notes"] = string.Empty;
+                }
+                else
+                {
+                    state.Data["Notes"] = update.Text?.Trim() ?? string.Empty;
+                }
+
+                state.Step = WizardSteps.Confirm;
+                await _state.SetAsync(user.TelegramUserId, state, ct: ct);
+                return ConfirmAddDebt(state, lang);
+            }
+            case WizardSteps.Confirm:
+            {
+                if (update.CallbackData != CallbackData.ConfirmAdd)
+                {
+                    return ConfirmAddDebt(state, lang);
+                }
+
+                var debt = await _debts.CreateDebtAsync(
+                    user.TelegramUserId,
+                    state.Data["DisplayName"],
+                    state.Data.GetValueOrDefault("Username"),
+                    decimal.Parse(state.Data["Amount"], CultureInfo.InvariantCulture),
+                    Enum.Parse<CurrencyCode>(state.Data["Currency"]),
+                    DateOnly.Parse(state.Data["BorrowedOn"], CultureInfo.InvariantCulture),
+                    DateOnly.Parse(state.Data["DueOn"], CultureInfo.InvariantCulture),
+                    Enum.Parse<InterestType>(state.Data["InterestType"]),
+                    decimal.Parse(state.Data.GetValueOrDefault("InterestRate") ?? "0", CultureInfo.InvariantCulture),
+                    decimal.Parse(state.Data.GetValueOrDefault("FeeAmount") ?? "0", CultureInfo.InvariantCulture),
+                    string.IsNullOrWhiteSpace(state.Data.GetValueOrDefault("Notes")) ? null : state.Data["Notes"],
+                    ct);
+
+                await _state.ClearAsync(user.TelegramUserId, ct);
+                return new BotReply
+                {
+                    Text = _localizer.Get(LocaleKeys.AddDebtCreated, lang, debt.Debtor.DisplayName, debt.Principal, debt.Currency),
+                    ReplyKeyboard = MainReplyKeyboard(lang)
+                };
+            }
+            default:
+                await _state.ClearAsync(user.TelegramUserId, ct);
+                return WelcomeMenu(lang);
+        }
+    }
+
+    private async Task<BotReply> ContinuePaymentAsync(
+        Domain.Entities.User user,
+        string lang,
+        ConversationState state,
+        BotUpdate update,
+        CancellationToken ct)
+    {
+        if (state.Step != WizardSteps.PaymentAmount)
+        {
+            await _state.ClearAsync(user.TelegramUserId, ct);
+            return WelcomeMenu(lang);
+        }
+
+        if (!TryParseAmount(update.Text, out var amount))
+        {
+            return new BotReply { Text = _localizer.Get(LocaleKeys.InvalidAmount, lang) };
+        }
+
+        if (!Guid.TryParse(state.Data["DebtId"], out var debtId))
+        {
+            await _state.ClearAsync(user.TelegramUserId, ct);
+            return new BotReply { Text = _localizer.Get(LocaleKeys.DebtNotFound, lang) };
+        }
+
+        var summary = await _debts.RecordPaymentAsync(user.TelegramUserId, debtId, amount, null, ct);
+        await _state.ClearAsync(user.TelegramUserId, ct);
+        if (summary is null)
+        {
+            return new BotReply { Text = _localizer.Get(LocaleKeys.DebtNotFound, lang) };
+        }
+
+        return new BotReply
+        {
+            Text = _localizer.Get(LocaleKeys.PaymentRecorded, lang, amount, summary.Currency, summary.Remaining, summary.Currency),
+            ReplyKeyboard = MainReplyKeyboard(lang)
+        };
+    }
+
+    private async Task<BotReply> ListDebtsAsync(long ownerId, string lang, bool forPayment, CancellationToken ct)
+    {
+        var debts = await _debts.ListOpenDebtsAsync(ownerId, ct);
+        if (debts.Count == 0)
+        {
+            return new BotReply
+            {
+                Text = _localizer.Get(LocaleKeys.NoOpenDebts, lang),
+                ReplyKeyboard = MainReplyKeyboard(lang)
+            };
+        }
+
+        var lines = debts.Select(d =>
+            _localizer.Get(
+                LocaleKeys.DebtListItem,
+                lang,
+                d.DebtorDisplayName,
+                d.Remaining,
+                d.Currency,
+                d.DueOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)));
+
+        var buttons = debts.Select(d => new[]
+        {
+            new BotButton
+            {
+                Text = $"{d.DebtorDisplayName}: {d.Remaining} {d.Currency}",
+                CallbackData = forPayment ? $"{CallbackData.PayPrefix}{d.Id}" : $"{CallbackData.DebtPrefix}{d.Id}"
+            }
+        }).ToList();
+
+        return new BotReply
+        {
+            Text = string.Join('\n', lines),
+            InlineKeyboard = buttons,
+            ReplyKeyboard = MainReplyKeyboard(lang)
+        };
+    }
+
+    private BotReply DebtDetails(DebtSummary summary, string lang)
+    {
+        var text = _localizer.Get(
+            LocaleKeys.DebtListItem,
+            lang,
+            summary.DebtorDisplayName,
+            summary.Remaining,
+            summary.Currency,
+            summary.DueOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+
+        return new BotReply
+        {
+            Text = text,
+            InlineKeyboard =
+            [
+                [
+                    new BotButton { Text = _localizer.Get(LocaleKeys.MenuRecordPayment, lang), CallbackData = $"{CallbackData.PayPrefix}{summary.Id}" },
+                    new BotButton { Text = _localizer.Get(LocaleKeys.MarkAsPaid, lang), CallbackData = $"{CallbackData.MarkPaidPrefix}{summary.Id}" }
+                ]
+            ],
+            ReplyKeyboard = MainReplyKeyboard(lang)
+        };
+    }
+
+    private BotReply NotesPrompt(string lang) => new()
+    {
+        Text = _localizer.Get(LocaleKeys.AddDebtAskNotes, lang),
+        InlineKeyboard =
+        [
+            [new BotButton { Text = _localizer.Get(LocaleKeys.Skip, lang), CallbackData = CallbackData.SkipNotes }]
+        ]
+    };
+
+    private BotReply ConfirmAddDebt(ConversationState state, string lang)
+    {
+        var text = _localizer.Get(
+            LocaleKeys.AddDebtConfirm,
+            lang,
+            state.Data["DisplayName"],
+            state.Data["Amount"],
+            state.Data["Currency"],
+            state.Data["BorrowedOn"],
+            state.Data["DueOn"],
+            state.Data["InterestType"]);
+
+        return new BotReply
+        {
+            Text = text,
+            InlineKeyboard =
+            [
+                [new BotButton { Text = _localizer.Get(LocaleKeys.Confirm, lang), CallbackData = CallbackData.ConfirmAdd }]
+            ]
+        };
+    }
+
+    private BotReply WelcomeMenu(string lang) => new()
+    {
+        Text = _localizer.Get(LocaleKeys.Welcome, lang) + "\n" + _localizer.Get(LocaleKeys.MainMenu, lang),
+        ReplyKeyboard = MainReplyKeyboard(lang)
+    };
+
+    private BotReply MainMenu(string lang) => new()
+    {
+        Text = _localizer.Get(LocaleKeys.Cancelled, lang) + "\n" + _localizer.Get(LocaleKeys.MainMenu, lang),
+        ReplyKeyboard = MainReplyKeyboard(lang)
+    };
+
+    private BotReply SettingsMenu(string lang) => new()
+    {
+        Text = _localizer.Get(LocaleKeys.SettingsMenu, lang),
+        InlineKeyboard =
+        [
+            [
+                new BotButton { Text = "English", CallbackData = CallbackData.SettingsLanguagePrefix + "en" },
+                new BotButton { Text = "Українська", CallbackData = CallbackData.SettingsLanguagePrefix + "uk" }
+            ],
+            [
+                new BotButton { Text = "UAH", CallbackData = CallbackData.SettingsCurrencyPrefix + "UAH" },
+                new BotButton { Text = "EUR", CallbackData = CallbackData.SettingsCurrencyPrefix + "EUR" },
+                new BotButton { Text = "USD", CallbackData = CallbackData.SettingsCurrencyPrefix + "USD" }
+            ],
+            [
+                new BotButton { Text = _localizer.Get(LocaleKeys.InterestNone, lang), CallbackData = CallbackData.SettingsInterestPrefix + InterestType.None },
+                new BotButton { Text = _localizer.Get(LocaleKeys.InterestFixed, lang), CallbackData = CallbackData.SettingsInterestPrefix + InterestType.FixedFee },
+                new BotButton { Text = _localizer.Get(LocaleKeys.InterestPercent, lang), CallbackData = CallbackData.SettingsInterestPrefix + InterestType.PercentOfPrincipal }
+            ]
+        ],
+        ReplyKeyboard = MainReplyKeyboard(lang)
+    };
+
+    private IReadOnlyList<IReadOnlyList<string>> MainReplyKeyboard(string lang) =>
+    [
+        [_localizer.Get(LocaleKeys.MenuAddDebt, lang), _localizer.Get(LocaleKeys.MenuMyDebts, lang)],
+        [_localizer.Get(LocaleKeys.MenuRecordPayment, lang), _localizer.Get(LocaleKeys.MenuSettings, lang)]
+    ];
+
+    private IReadOnlyList<IReadOnlyList<BotButton>> CurrencyKeyboard() =>
+    [
+        [
+            new BotButton { Text = "UAH", CallbackData = CallbackData.CurrencyPrefix + "UAH" },
+            new BotButton { Text = "EUR", CallbackData = CallbackData.CurrencyPrefix + "EUR" },
+            new BotButton { Text = "USD", CallbackData = CallbackData.CurrencyPrefix + "USD" }
+        ]
+    ];
+
+    private IReadOnlyList<IReadOnlyList<BotButton>> InterestKeyboard(string lang) =>
+    [
+        [
+            new BotButton { Text = _localizer.Get(LocaleKeys.UseDefaults, lang), CallbackData = CallbackData.UseDefaultsInterest }
+        ],
+        [
+            new BotButton { Text = _localizer.Get(LocaleKeys.InterestNone, lang), CallbackData = CallbackData.InterestPrefix + InterestType.None },
+            new BotButton { Text = _localizer.Get(LocaleKeys.InterestFixed, lang), CallbackData = CallbackData.InterestPrefix + InterestType.FixedFee },
+            new BotButton { Text = _localizer.Get(LocaleKeys.InterestPercent, lang), CallbackData = CallbackData.InterestPrefix + InterestType.PercentOfPrincipal }
+        ]
+    ];
+
+    private bool MatchesMenu(string text, string lang, string key) =>
+        text.Equals(_localizer.Get(key, lang), StringComparison.OrdinalIgnoreCase);
+
+    private static bool IsCancel(BotUpdate update) =>
+        update.Text?.Equals("/cancel", StringComparison.OrdinalIgnoreCase) == true ||
+        update.CallbackData == CallbackData.Cancel;
+
+    private static bool TryParseAmount(string? text, out decimal amount)
+    {
+        amount = 0;
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return false;
+        }
+
+        return decimal.TryParse(text.Replace(',', '.'), NumberStyles.Number, CultureInfo.InvariantCulture, out amount)
+               && amount > 0;
+    }
+
+    private static bool TryParseDate(BotUpdate update, out DateOnly date)
+    {
+        if (update.CallbackData == CallbackData.DateToday)
+        {
+            date = DateOnly.FromDateTime(DateTime.UtcNow);
+            return true;
+        }
+
+        return DateOnly.TryParseExact(
+            update.Text?.Trim(),
+            ["yyyy-MM-dd", "dd.MM.yyyy", "dd/MM/yyyy"],
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.None,
+            out date);
+    }
+}
+
+public sealed class BotUpdate
+{
+    public long TelegramUserId { get; init; }
+    public long ChatId { get; init; }
+    public string? LanguageCode { get; init; }
+    public string? Text { get; init; }
+    public string? CallbackData { get; init; }
+    public int? CallbackQueryId { get; init; }
+    public string? CallbackQueryIdString { get; init; }
+}

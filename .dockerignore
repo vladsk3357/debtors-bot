@@ -1,0 +1,15 @@
+**/.git
+**/.vs
+**/.idea
+**/bin
+**/obj
+**/TestResults
+**/.env
+**/.env.*
+!**/.env.example
+**/node_modules
+**/*.user
+**/*.suo
+**/.DS_Store
+**/logs
+**/Hangfire

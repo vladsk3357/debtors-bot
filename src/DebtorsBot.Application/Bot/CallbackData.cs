@@ -1,0 +1,46 @@
+namespace DebtorsBot.Application.Bot;
+
+public static class CallbackData
+{
+    public const string MenuAdd = "menu:add";
+    public const string MenuList = "menu:list";
+    public const string MenuPay = "menu:pay";
+    public const string MenuSettings = "menu:settings";
+    public const string CurrencyPrefix = "cur:";
+    public const string InterestPrefix = "int:";
+    public const string DebtPrefix = "debt:";
+    public const string PayPrefix = "pay:";
+    public const string MarkPaidPrefix = "paid:";
+    public const string ConfirmAdd = "add:confirm";
+    public const string Cancel = "cancel";
+    public const string SkipNotes = "skip:notes";
+    public const string UseDefaultsInterest = "int:defaults";
+    public const string SettingsLanguagePrefix = "set:lang:";
+    public const string SettingsCurrencyPrefix = "set:cur:";
+    public const string SettingsInterestPrefix = "set:int:";
+    public const string DateToday = "date:today";
+}
+
+public static class WizardNames
+{
+    public const string AddDebt = "AddDebt";
+    public const string RecordPayment = "RecordPayment";
+    public const string Settings = "Settings";
+}
+
+public static class WizardSteps
+{
+    public const string Debtor = "Debtor";
+    public const string Amount = "Amount";
+    public const string Currency = "Currency";
+    public const string BorrowedOn = "BorrowedOn";
+    public const string DueOn = "DueOn";
+    public const string Interest = "Interest";
+    public const string FixedFee = "FixedFee";
+    public const string Percent = "Percent";
+    public const string Notes = "Notes";
+    public const string Confirm = "Confirm";
+    public const string SelectDebt = "SelectDebt";
+    public const string PaymentAmount = "PaymentAmount";
+    public const string Menu = "Menu";
+}

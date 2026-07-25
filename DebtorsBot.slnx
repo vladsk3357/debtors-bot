@@ -1,0 +1,11 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/DebtorsBot.Application/DebtorsBot.Application.csproj" />
+    <Project Path="src/DebtorsBot.Domain/DebtorsBot.Domain.csproj" />
+    <Project Path="src/DebtorsBot.Host/DebtorsBot.Host.csproj" />
+    <Project Path="src/DebtorsBot.Infrastructure/DebtorsBot.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/DebtorsBot.Domain.Tests/DebtorsBot.Domain.Tests.csproj" />
+  </Folder>
+</Solution>

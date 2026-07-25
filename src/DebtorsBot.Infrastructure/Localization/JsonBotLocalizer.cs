@@ -1,0 +1,126 @@
+using DebtorsBot.Application.Localization;
+
+namespace DebtorsBot.Infrastructure.Localization;
+
+public sealed class JsonBotLocalizer : IBotLocalizer
+{
+    private static readonly Dictionary<string, Dictionary<string, string>> Catalog = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["en"] = new(StringComparer.OrdinalIgnoreCase)
+        {
+            [LocaleKeys.Welcome] = "Welcome to Debtors Bot. Track who owes you money.",
+            [LocaleKeys.MainMenu] = "Choose an action:",
+            [LocaleKeys.Cancelled] = "Cancelled.",
+            [LocaleKeys.UnknownCommand] = "I didn't understand that. Use the menu or /start.",
+            [LocaleKeys.MenuAddDebt] = "Add debt",
+            [LocaleKeys.MenuMyDebts] = "My debts",
+            [LocaleKeys.MenuRecordPayment] = "Record payment",
+            [LocaleKeys.MenuSettings] = "Settings",
+            [LocaleKeys.AddDebtAskDebtor] = "Who borrowed the money? Send a name or @username.",
+            [LocaleKeys.AddDebtAskAmount] = "How much was borrowed? (e.g. 500 or 500.50)",
+            [LocaleKeys.AddDebtAskCurrency] = "Choose currency:",
+            [LocaleKeys.AddDebtAskBorrowedOn] = "When was it borrowed? (yyyy-MM-dd) or tap Today.",
+            [LocaleKeys.AddDebtAskDueOn] = "When should it be returned? (yyyy-MM-dd)",
+            [LocaleKeys.AddDebtAskInterest] = "Interest / fee for this debt:",
+            [LocaleKeys.AddDebtAskNotes] = "Optional note (or Skip):",
+            [LocaleKeys.AddDebtConfirm] = "Confirm debt?\nDebtor: {0}\nAmount: {1} {2}\nBorrowed: {3}\nDue: {4}\nInterest: {5}",
+            [LocaleKeys.AddDebtCreated] = "Saved: {0} owes {1} {2}.",
+            [LocaleKeys.InvalidAmount] = "Please enter a valid positive amount.",
+            [LocaleKeys.InvalidDate] = "Please enter a valid date (yyyy-MM-dd).",
+            [LocaleKeys.NoOpenDebts] = "You have no open debts.",
+            [LocaleKeys.DebtListItem] = "• {0}: {1} {2}, due {3}",
+            [LocaleKeys.PaymentAskAmount] = "How much was repaid?",
+            [LocaleKeys.PaymentRecorded] = "Recorded payment {0} {1}. Remaining: {2} {3}.",
+            [LocaleKeys.DebtMarkedPaid] = "Marked as paid: {0}",
+            [LocaleKeys.MarkAsPaid] = "Mark paid",
+            [LocaleKeys.DebtNotFound] = "Debt not found.",
+            [LocaleKeys.SettingsMenu] = "Settings: language, default currency, default interest.",
+            [LocaleKeys.SettingsUpdated] = "Settings updated.",
+            [LocaleKeys.ReminderDueSoon] = "Reminder: {0} owes you {1} {2}. Due in 3 days ({3}).",
+            [LocaleKeys.ReminderDueToday] = "Reminder: {0} owes you {1} {2}. Due today ({3}).",
+            [LocaleKeys.ReminderOverdue] = "Overdue: {0} owes you {1} {2}. Was due {3}.",
+            [LocaleKeys.UseDefaults] = "Use my defaults",
+            [LocaleKeys.Skip] = "Skip",
+            [LocaleKeys.Confirm] = "Confirm",
+            [LocaleKeys.Today] = "Today",
+            [LocaleKeys.InterestNone] = "None",
+            [LocaleKeys.InterestFixed] = "Fixed fee",
+            [LocaleKeys.InterestPercent] = "Percent",
+            [LocaleKeys.AskFixedFee] = "Enter fixed fee amount:",
+            [LocaleKeys.AskPercent] = "Enter percent of principal (e.g. 10):",
+            [LocaleKeys.LanguageSet] = "Language set to English.",
+            [LocaleKeys.CurrencySet] = "Default currency set to {0}.",
+            [LocaleKeys.InterestSet] = "Default interest set to {0}."
+        },
+        ["uk"] = new(StringComparer.OrdinalIgnoreCase)
+        {
+            [LocaleKeys.Welcome] = "Вітаю в Debtors Bot. Відстежуйте, хто вам винен гроші.",
+            [LocaleKeys.MainMenu] = "Оберіть дію:",
+            [LocaleKeys.Cancelled] = "Скасовано.",
+            [LocaleKeys.UnknownCommand] = "Не зрозумів. Скористайтесь меню або /start.",
+            [LocaleKeys.MenuAddDebt] = "Додати борг",
+            [LocaleKeys.MenuMyDebts] = "Мої борги",
+            [LocaleKeys.MenuRecordPayment] = "Записати оплату",
+            [LocaleKeys.MenuSettings] = "Налаштування",
+            [LocaleKeys.AddDebtAskDebtor] = "Хто позичив гроші? Надішліть ім'я або @username.",
+            [LocaleKeys.AddDebtAskAmount] = "Скільки позичили? (напр. 500 або 500.50)",
+            [LocaleKeys.AddDebtAskCurrency] = "Оберіть валюту:",
+            [LocaleKeys.AddDebtAskBorrowedOn] = "Коли позичили? (yyyy-MM-dd) або натисніть Сьогодні.",
+            [LocaleKeys.AddDebtAskDueOn] = "Коли мають повернути? (yyyy-MM-dd)",
+            [LocaleKeys.AddDebtAskInterest] = "Відсотки / комісія для цього боргу:",
+            [LocaleKeys.AddDebtAskNotes] = "Необов'язкова примітка (або Пропустити):",
+            [LocaleKeys.AddDebtConfirm] = "Підтвердити борг?\nБоржник: {0}\nСума: {1} {2}\nПозичено: {3}\nПовернути: {4}\nВідсотки: {5}",
+            [LocaleKeys.AddDebtCreated] = "Збережено: {0} винен {1} {2}.",
+            [LocaleKeys.InvalidAmount] = "Введіть коректну додатну суму.",
+            [LocaleKeys.InvalidDate] = "Введіть коректну дату (yyyy-MM-dd).",
+            [LocaleKeys.NoOpenDebts] = "У вас немає відкритих боргів.",
+            [LocaleKeys.DebtListItem] = "• {0}: {1} {2}, до {3}",
+            [LocaleKeys.PaymentAskAmount] = "Скільки повернули?",
+            [LocaleKeys.PaymentRecorded] = "Записано оплату {0} {1}. Залишок: {2} {3}.",
+            [LocaleKeys.DebtMarkedPaid] = "Позначено як погашено: {0}",
+            [LocaleKeys.MarkAsPaid] = "Погашено",
+            [LocaleKeys.DebtNotFound] = "Борг не знайдено.",
+            [LocaleKeys.SettingsMenu] = "Налаштування: мова, валюта за замовчуванням, відсотки.",
+            [LocaleKeys.SettingsUpdated] = "Налаштування оновлено.",
+            [LocaleKeys.ReminderDueSoon] = "Нагадування: {0} винен вам {1} {2}. Через 3 дні ({3}).",
+            [LocaleKeys.ReminderDueToday] = "Нагадування: {0} винен вам {1} {2}. Сьогодні ({3}).",
+            [LocaleKeys.ReminderOverdue] = "Прострочено: {0} винен вам {1} {2}. Мало бути {3}.",
+            [LocaleKeys.UseDefaults] = "Мої типові",
+            [LocaleKeys.Skip] = "Пропустити",
+            [LocaleKeys.Confirm] = "Підтвердити",
+            [LocaleKeys.Today] = "Сьогодні",
+            [LocaleKeys.InterestNone] = "Без",
+            [LocaleKeys.InterestFixed] = "Фікс. комісія",
+            [LocaleKeys.InterestPercent] = "Відсоток",
+            [LocaleKeys.AskFixedFee] = "Введіть суму фіксованої комісії:",
+            [LocaleKeys.AskPercent] = "Введіть відсоток від суми (напр. 10):",
+            [LocaleKeys.LanguageSet] = "Мову встановлено на українську.",
+            [LocaleKeys.CurrencySet] = "Валюту за замовчуванням встановлено на {0}.",
+            [LocaleKeys.InterestSet] = "Типові відсотки: {0}."
+        }
+    };
+
+    public string Get(string key, string? language, params object[] args)
+    {
+        var lang = Normalize(language);
+        if (!Catalog.TryGetValue(lang, out var dict) || !dict.TryGetValue(key, out var template))
+        {
+            if (!Catalog["en"].TryGetValue(key, out template))
+            {
+                return key;
+            }
+        }
+
+        return args.Length == 0 ? template : string.Format(template, args);
+    }
+
+    private static string Normalize(string? language)
+    {
+        if (string.IsNullOrWhiteSpace(language))
+        {
+            return "en";
+        }
+
+        return language.StartsWith("uk", StringComparison.OrdinalIgnoreCase) ? "uk" : "en";
+    }
+}
