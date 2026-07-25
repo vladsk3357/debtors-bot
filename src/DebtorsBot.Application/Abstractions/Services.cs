@@ -48,7 +48,8 @@ public sealed record DebtSummary(
     InterestType InterestType,
     decimal InterestRate,
     decimal FeeAmount,
-    string? Notes);
+    string? Notes,
+    DebtTrackHealth TrackHealth);
 
 public sealed record DebtUpdate(
     decimal? Principal = null,

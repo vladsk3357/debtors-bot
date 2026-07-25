@@ -385,8 +385,10 @@ public sealed class DebtService : IDebtService
         }
     }
 
-    private static DebtSummary ToSummary(Debt debt) =>
-        new(
+    private static DebtSummary ToSummary(Debt debt)
+    {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        return new(
             debt.Id,
             debt.Debtor.DisplayName,
             debt.Debtor.TelegramUsername,
@@ -400,5 +402,7 @@ public sealed class DebtService : IDebtService
             debt.InterestType,
             debt.InterestRate,
             debt.FeeAmount,
-            debt.Notes);
+            debt.Notes,
+            DebtHealthEvaluator.Evaluate(debt, today));
+    }
 }

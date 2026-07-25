@@ -9,6 +9,7 @@ public static class LocaleKeys
     public const string MenuAddDebt = "Menu.AddDebt";
     public const string MenuMyDebts = "Menu.MyDebts";
     public const string MenuRecordPayment = "Menu.RecordPayment";
+    public const string MenuHealth = "Menu.Health";
     public const string MenuSettings = "Menu.Settings";
     public const string AddDebtAskDebtor = "AddDebt.AskDebtor";
     public const string AddDebtAskAmount = "AddDebt.AskAmount";
@@ -23,6 +24,13 @@ public static class LocaleKeys
     public const string InvalidDate = "Validation.InvalidDate";
     public const string NoOpenDebts = "Debts.None";
     public const string DebtListItem = "Debts.ListItem";
+    public const string HealthOnTrack = "Health.OnTrack";
+    public const string HealthAtRisk = "Health.AtRisk";
+    public const string HealthOffTrack = "Health.OffTrack";
+    public const string HealthSummary = "Health.Summary";
+    public const string HealthAllClear = "Health.AllClear";
+    public const string HealthSectionOffTrack = "Health.SectionOffTrack";
+    public const string HealthSectionAtRisk = "Health.SectionAtRisk";
     public const string PaymentAskAmount = "Payment.AskAmount";
     public const string PaymentRecorded = "Payment.Recorded";
     public const string DebtMarkedPaid = "Debt.MarkedPaid";

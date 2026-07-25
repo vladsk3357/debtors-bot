@@ -5,6 +5,7 @@ public static class CallbackData
     public const string MenuAdd = "menu:add";
     public const string MenuList = "menu:list";
     public const string MenuPay = "menu:pay";
+    public const string MenuHealth = "menu:health";
     public const string MenuSettings = "menu:settings";
     public const string CurrencyPrefix = "cur:";
     public const string InterestPrefix = "int:";

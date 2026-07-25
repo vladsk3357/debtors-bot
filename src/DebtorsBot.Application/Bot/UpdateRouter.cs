@@ -2,6 +2,7 @@ using System.Globalization;
 using DebtorsBot.Application.Abstractions;
 using DebtorsBot.Application.Localization;
 using DebtorsBot.Domain.Enums;
+using DebtorsBot.Domain.Services;
 
 namespace DebtorsBot.Application.Bot;
 
@@ -72,6 +73,12 @@ public sealed class UpdateRouter
             return await ListDebtsAsync(user.TelegramUserId, lang, forPayment: true, ct);
         }
 
+        if (MatchesMenu(text, lang, LocaleKeys.MenuHealth) || text.Equals("/health", StringComparison.OrdinalIgnoreCase) ||
+            text.Equals("/status", StringComparison.OrdinalIgnoreCase))
+        {
+            return await PortfolioHealthAsync(user.TelegramUserId, lang, ct);
+        }
+
         if (MatchesMenu(text, lang, LocaleKeys.MenuSettings) || text.Equals("/settings", StringComparison.OrdinalIgnoreCase))
         {
             return SettingsMenu(lang);
@@ -105,6 +112,11 @@ public sealed class UpdateRouter
         if (data == CallbackData.MenuPay)
         {
             return await ListDebtsAsync(user.TelegramUserId, lang, forPayment: true, ct);
+        }
+
+        if (data == CallbackData.MenuHealth)
+        {
+            return await PortfolioHealthAsync(user.TelegramUserId, lang, ct);
         }
 
         if (data == CallbackData.MenuSettings)
@@ -543,13 +555,14 @@ public sealed class UpdateRouter
                 d.DebtorDisplayName,
                 d.Remaining,
                 d.Currency,
-                d.DueOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)));
+                d.DueOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                HealthLabel(d.TrackHealth, lang)));
 
         var buttons = debts.Select(d => new[]
         {
             new BotButton
             {
-                Text = $"{d.DebtorDisplayName}: {d.Remaining} {d.Currency}",
+                Text = $"[{HealthLabel(d.TrackHealth, lang)}] {d.DebtorDisplayName}: {d.Remaining} {d.Currency}",
                 CallbackData = forPayment ? $"{CallbackData.PayPrefix}{d.Id}" : $"{CallbackData.DebtPrefix}{d.Id}"
             }
         }).ToList();
@@ -570,7 +583,8 @@ public sealed class UpdateRouter
             summary.DebtorDisplayName,
             summary.Remaining,
             summary.Currency,
-            summary.DueOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            summary.DueOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            HealthLabel(summary.TrackHealth, lang));
 
         return new BotReply
         {
@@ -579,6 +593,90 @@ public sealed class UpdateRouter
             ReplyKeyboard = MainReplyKeyboard(lang)
         };
     }
+
+    private async Task<BotReply> PortfolioHealthAsync(long ownerId, string lang, CancellationToken ct)
+    {
+        var debts = await _debts.ListOpenDebtsAsync(ownerId, ct);
+        if (debts.Count == 0)
+        {
+            return new BotReply
+            {
+                Text = _localizer.Get(LocaleKeys.NoOpenDebts, lang),
+                ReplyKeyboard = MainReplyKeyboard(lang)
+            };
+        }
+
+        var offTrack = debts.Where(d => d.TrackHealth == DebtTrackHealth.OffTrack).ToList();
+        var atRisk = debts.Where(d => d.TrackHealth == DebtTrackHealth.AtRisk).ToList();
+        var onTrack = debts.Where(d => d.TrackHealth == DebtTrackHealth.OnTrack).ToList();
+        var overall = DebtHealthEvaluator.Aggregate(debts.Select(d => d.TrackHealth));
+
+        var lines = new List<string>
+        {
+            _localizer.Get(
+                LocaleKeys.HealthSummary,
+                lang,
+                HealthLabel(overall, lang),
+                offTrack.Count,
+                atRisk.Count,
+                onTrack.Count)
+        };
+
+        if (offTrack.Count == 0 && atRisk.Count == 0)
+        {
+            lines.Add(_localizer.Get(LocaleKeys.HealthAllClear, lang));
+        }
+
+        if (offTrack.Count > 0)
+        {
+            lines.Add(string.Empty);
+            lines.Add(_localizer.Get(LocaleKeys.HealthSectionOffTrack, lang));
+            lines.AddRange(offTrack.Select(d => FormatHealthDebtLine(d, lang)));
+        }
+
+        if (atRisk.Count > 0)
+        {
+            lines.Add(string.Empty);
+            lines.Add(_localizer.Get(LocaleKeys.HealthSectionAtRisk, lang));
+            lines.AddRange(atRisk.Select(d => FormatHealthDebtLine(d, lang)));
+        }
+
+        var attention = offTrack.Concat(atRisk).ToList();
+        var buttons = attention.Select(d => new[]
+        {
+            new BotButton
+            {
+                Text = $"[{HealthLabel(d.TrackHealth, lang)}] {d.DebtorDisplayName}",
+                CallbackData = $"{CallbackData.DebtPrefix}{d.Id}"
+            }
+        }).ToList();
+
+        return new BotReply
+        {
+            Text = string.Join('\n', lines),
+            InlineKeyboard = buttons.Count > 0 ? buttons : null,
+            ReplyKeyboard = MainReplyKeyboard(lang)
+        };
+    }
+
+    private string FormatHealthDebtLine(DebtSummary d, string lang) =>
+        _localizer.Get(
+            LocaleKeys.DebtListItem,
+            lang,
+            d.DebtorDisplayName,
+            d.Remaining,
+            d.Currency,
+            d.DueOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            HealthLabel(d.TrackHealth, lang));
+
+    private string HealthLabel(DebtTrackHealth health, string lang) =>
+        health switch
+        {
+            DebtTrackHealth.OnTrack => _localizer.Get(LocaleKeys.HealthOnTrack, lang),
+            DebtTrackHealth.AtRisk => _localizer.Get(LocaleKeys.HealthAtRisk, lang),
+            DebtTrackHealth.OffTrack => _localizer.Get(LocaleKeys.HealthOffTrack, lang),
+            _ => throw new ArgumentOutOfRangeException(nameof(health), health, null)
+        };
 
     private BotReply NotesPrompt(string lang) => new()
     {
@@ -649,7 +747,8 @@ public sealed class UpdateRouter
     private IReadOnlyList<IReadOnlyList<string>> MainReplyKeyboard(string lang) =>
     [
         [_localizer.Get(LocaleKeys.MenuAddDebt, lang), _localizer.Get(LocaleKeys.MenuMyDebts, lang)],
-        [_localizer.Get(LocaleKeys.MenuRecordPayment, lang), _localizer.Get(LocaleKeys.MenuSettings, lang)]
+        [_localizer.Get(LocaleKeys.MenuRecordPayment, lang), _localizer.Get(LocaleKeys.MenuHealth, lang)],
+        [_localizer.Get(LocaleKeys.MenuSettings, lang)]
     ];
 
     private IReadOnlyList<IReadOnlyList<BotButton>> CurrencyKeyboard() =>

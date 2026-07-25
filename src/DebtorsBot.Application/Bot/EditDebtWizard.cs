@@ -465,7 +465,8 @@ public sealed class EditDebtWizard
     private IReadOnlyList<IReadOnlyList<string>> MainReplyKeyboard(string lang) =>
     [
         [_localizer.Get(LocaleKeys.MenuAddDebt, lang), _localizer.Get(LocaleKeys.MenuMyDebts, lang)],
-        [_localizer.Get(LocaleKeys.MenuRecordPayment, lang), _localizer.Get(LocaleKeys.MenuSettings, lang)]
+        [_localizer.Get(LocaleKeys.MenuRecordPayment, lang), _localizer.Get(LocaleKeys.MenuHealth, lang)],
+        [_localizer.Get(LocaleKeys.MenuSettings, lang)]
     ];
 }
 

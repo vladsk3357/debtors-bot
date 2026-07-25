@@ -17,6 +17,7 @@ ASP.NET Core Minimal API Telegram bot for tracking personal debts: who owes you,
 - Multi-currency: UAH, EUR, USD
 - Configurable interest/fees: none, fixed fee, percent of principal (applied once at debt creation)
 - Add debt wizard, list open debts, **edit open debts**, record partial payments, mark paid
+- Portfolio **Health**: on track / at risk / off track by due date
 - Reminders: 3 days before due, on due day, daily while overdue
 - `/cancel` exits any wizard
 
@@ -107,6 +108,7 @@ Agent guidance: [AGENTS.md](AGENTS.md), Cursor rules in `.cursor/rules/`, skills
 - `/add` — add debt
 - `/debts` — list open debts
 - `/pay` — record payment
+- `/health` or `/status` — portfolio on track / at risk / off track
 - `/settings` — language, default currency, default interest
 - `/cancel` — abort current wizard
 

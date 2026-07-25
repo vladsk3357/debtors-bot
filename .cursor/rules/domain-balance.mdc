@@ -8,6 +8,6 @@ alwaysApply: false
 
 - Balance: `remaining = principal + interestOrFee - sum(payments)` via `DebtBalanceCalculator`.
 - Interest modes: `None`, `FixedFee`, `PercentOfPrincipal` — applied once at debt creation (not compound).
-- Debt statuses: `Open`, `PartiallyPaid`, `Paid`, `Cancelled`. Use exhaustive `switch` with `never` default for new enums.
+- Debt statuses: `Open`, `PartiallyPaid`, `Paid`, `Cancelled`. Track health: `OnTrack`, `AtRisk`, `OffTrack` via `DebtHealthEvaluator`. Use exhaustive `switch` with `never` default for new enums.
 - Debtor entities hold identity only (display name / username), not interest terms.
 - Keep Domain free of EF, Redis, and Telegram types.
