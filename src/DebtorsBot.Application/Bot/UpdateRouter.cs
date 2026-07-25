@@ -11,17 +11,20 @@ public sealed class UpdateRouter
     private readonly IDebtService _debts;
     private readonly IConversationStateStore _state;
     private readonly IBotLocalizer _localizer;
+    private readonly EditDebtWizard _editDebt;
 
     public UpdateRouter(
         IUserService users,
         IDebtService debts,
         IConversationStateStore state,
-        IBotLocalizer localizer)
+        IBotLocalizer localizer,
+        EditDebtWizard editDebt)
     {
         _users = users;
         _debts = debts;
         _state = state;
         _localizer = localizer;
+        _editDebt = editDebt;
     }
 
     public async Task<BotReply> HandleAsync(BotUpdate update, CancellationToken ct = default)
@@ -187,6 +190,12 @@ public sealed class UpdateRouter
             };
         }
 
+        var editReply = await _editDebt.TryStartFromCallbackAsync(user, lang, data, ct);
+        if (editReply is not null)
+        {
+            return editReply;
+        }
+
         if (data.StartsWith(CallbackData.DebtPrefix, StringComparison.Ordinal))
         {
             if (!Guid.TryParse(data[CallbackData.DebtPrefix.Length..], out var debtId))
@@ -216,6 +225,7 @@ public sealed class UpdateRouter
         return state.Wizard switch
         {
             WizardNames.AddDebt => await ContinueAddDebtAsync(user, lang, state, update, ct),
+            WizardNames.EditDebt => await _editDebt.ContinueAsync(user, lang, state, update, ct),
             WizardNames.RecordPayment => await ContinuePaymentAsync(user, lang, state, update, ct),
             _ => WelcomeMenu(lang)
         };
@@ -565,13 +575,7 @@ public sealed class UpdateRouter
         return new BotReply
         {
             Text = text,
-            InlineKeyboard =
-            [
-                [
-                    new BotButton { Text = _localizer.Get(LocaleKeys.MenuRecordPayment, lang), CallbackData = $"{CallbackData.PayPrefix}{summary.Id}" },
-                    new BotButton { Text = _localizer.Get(LocaleKeys.MarkAsPaid, lang), CallbackData = $"{CallbackData.MarkPaidPrefix}{summary.Id}" }
-                ]
-            ],
+            InlineKeyboard = _editDebt.DebtActionKeyboard(summary, lang),
             ReplyKeyboard = MainReplyKeyboard(lang)
         };
     }

@@ -47,8 +47,8 @@ Verify token: `curl -4 "https://api.telegram.org/bot$TOKEN/getMe"` → `"ok":tru
 ## Product constraints (see ADRs)
 
 - Multi-user isolation by Telegram user id
-- Interest/fees: per debt + user defaults; applied once at creation
-- No edit-debt flow in v1; no messaging debtors; no group chats
+- Interest/fees: per debt + user defaults; applied once at creation; editable later on open debts
+- No messaging debtors; no group chats
 - i18n: Ukrainian + English for every user-facing string
 - Prefer extending the custom Redis FSM; do not add heavy bot frameworks
 

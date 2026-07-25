@@ -16,7 +16,7 @@ Interest and fees must be configurable. Options were: per user only, per debtor,
 - Apply interest/fee **once at debt creation** for predictability.
 - Balance: `remaining = principal + interestOrFee - sum(payments)`.
 
-Editing terms after creation is out of scope for v1 (add / pay / mark paid / list only).
+Editing terms after creation is supported for open / partially paid debts via the Edit flow (field-by-field). Paid and cancelled debts cannot be edited.
 
 ## Consequences
 

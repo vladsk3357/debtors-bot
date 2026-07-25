@@ -11,6 +11,8 @@ public static class CallbackData
     public const string DebtPrefix = "debt:";
     public const string PayPrefix = "pay:";
     public const string MarkPaidPrefix = "paid:";
+    public const string EditPrefix = "edit:";
+    public const string EditFieldPrefix = "ef:";
     public const string ConfirmAdd = "add:confirm";
     public const string Cancel = "cancel";
     public const string SkipNotes = "skip:notes";
@@ -24,6 +26,7 @@ public static class CallbackData
 public static class WizardNames
 {
     public const string AddDebt = "AddDebt";
+    public const string EditDebt = "EditDebt";
     public const string RecordPayment = "RecordPayment";
     public const string Settings = "Settings";
 }

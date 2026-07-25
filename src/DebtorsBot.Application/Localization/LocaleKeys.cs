@@ -27,6 +27,17 @@ public static class LocaleKeys
     public const string PaymentRecorded = "Payment.Recorded";
     public const string DebtMarkedPaid = "Debt.MarkedPaid";
     public const string MarkAsPaid = "Debt.MarkAsPaid";
+    public const string EditDebt = "Debt.Edit";
+    public const string EditDebtMenu = "Debt.EditMenu";
+    public const string EditFieldAmount = "Debt.Edit.Amount";
+    public const string EditFieldCurrency = "Debt.Edit.Currency";
+    public const string EditFieldBorrowed = "Debt.Edit.Borrowed";
+    public const string EditFieldDue = "Debt.Edit.Due";
+    public const string EditFieldInterest = "Debt.Edit.Interest";
+    public const string EditFieldNotes = "Debt.Edit.Notes";
+    public const string EditFieldDebtor = "Debt.Edit.Debtor";
+    public const string DebtUpdated = "Debt.Updated";
+    public const string DebtNotEditable = "Debt.NotEditable";
     public const string DebtNotFound = "Debt.NotFound";
     public const string SettingsMenu = "Settings.Menu";
     public const string SettingsUpdated = "Settings.Updated";

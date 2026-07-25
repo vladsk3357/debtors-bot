@@ -13,3 +13,4 @@ This folder captures significant technical decisions for Debtors Bot.
 | [0007](0007-long-polling-dev-webhook-prod.md) | Long polling in Development, webhook in Production | Accepted |
 | [0008](0008-telegram-identity-and-isolation.md) | Telegram user id isolation; no debtor messaging | Accepted |
 | [0009](0009-i18n-uk-en.md) | Ukrainian and English localization | Accepted |
+| [0010](0010-edit-open-debts.md) | Edit open debts field-by-field | Accepted |

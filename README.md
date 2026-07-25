@@ -16,7 +16,7 @@ ASP.NET Core Minimal API Telegram bot for tracking personal debts: who owes you,
 - Multi-user isolation by Telegram user id
 - Multi-currency: UAH, EUR, USD
 - Configurable interest/fees: none, fixed fee, percent of principal (applied once at debt creation)
-- Add debt wizard, list open debts, record partial payments, mark paid
+- Add debt wizard, list open debts, **edit open debts**, record partial payments, mark paid
 - Reminders: 3 days before due, on due day, daily while overdue
 - `/cancel` exits any wizard
 

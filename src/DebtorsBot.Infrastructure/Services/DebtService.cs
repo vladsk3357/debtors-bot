@@ -221,6 +221,88 @@ public sealed class DebtService : IDebtService
         return ToSummary(debt);
     }
 
+    public async Task<DebtSummary?> UpdateDebtAsync(
+        long ownerTelegramUserId,
+        Guid debtId,
+        DebtUpdate update,
+        CancellationToken ct = default)
+    {
+        var debt = await _db.Debts
+            .Include(d => d.Debtor)
+            .Include(d => d.Payments)
+            .FirstOrDefaultAsync(d => d.Id == debtId && d.OwnerTelegramUserId == ownerTelegramUserId, ct);
+
+        if (debt is null || debt.Status is DebtStatus.Cancelled or DebtStatus.Paid)
+        {
+            return null;
+        }
+
+        if (update.Principal is { } principal)
+        {
+            if (principal <= 0)
+            {
+                return null;
+            }
+
+            debt.Principal = principal;
+        }
+
+        if (update.Currency is { } currency)
+        {
+            debt.Currency = currency;
+        }
+
+        if (update.BorrowedOn is { } borrowedOn)
+        {
+            debt.BorrowedOn = borrowedOn;
+        }
+
+        if (update.DueOn is { } dueOn)
+        {
+            debt.DueOn = dueOn;
+        }
+
+        if (update.InterestType is { } interestType)
+        {
+            debt.InterestType = interestType;
+        }
+
+        if (update.InterestRate is { } interestRate)
+        {
+            debt.InterestRate = interestRate;
+        }
+
+        if (update.FeeAmount is { } feeAmount)
+        {
+            debt.FeeAmount = feeAmount;
+        }
+
+        if (update.UpdateNotes)
+        {
+            debt.Notes = string.IsNullOrWhiteSpace(update.Notes) ? null : update.Notes.Trim();
+        }
+
+        if (!string.IsNullOrWhiteSpace(update.DebtorDisplayName))
+        {
+            debt.Debtor.DisplayName = update.DebtorDisplayName.Trim();
+        }
+
+        if (update.UpdateDebtorUsername)
+        {
+            var username = update.DebtorTelegramUsername?.Trim().TrimStart('@');
+            debt.Debtor.TelegramUsername = string.IsNullOrWhiteSpace(username) ? null : username;
+            if (!string.IsNullOrWhiteSpace(username) && string.IsNullOrWhiteSpace(update.DebtorDisplayName))
+            {
+                debt.Debtor.DisplayName = username;
+            }
+        }
+
+        debt.Status = DebtBalanceCalculator.ResolveStatus(debt);
+        debt.UpdatedAt = DateTimeOffset.UtcNow;
+        await _db.SaveChangesAsync(ct);
+        return ToSummary(debt);
+    }
+
     public async Task<IReadOnlyList<DebtReminderCandidate>> GetReminderCandidatesAsync(
         DateOnly todayUtc,
         CancellationToken ct = default)
