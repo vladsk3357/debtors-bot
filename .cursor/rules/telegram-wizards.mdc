@@ -1,0 +1,15 @@
+---
+description: Telegram update routing, wizards, and keyboard UX conventions
+globs: src/DebtorsBot.Application/Bot/**/*.cs,src/DebtorsBot.Infrastructure/Telegram/**/*.cs
+alwaysApply: false
+---
+
+# Telegram / wizard conventions
+
+- Hybrid UX: reply keyboard for main menu; inline buttons for enums/picks; text steps for amounts/dates/names.
+- Wizard state lives in Redis (`IConversationStateStore`), keyed by Telegram user id, with TTL.
+- Support `/cancel` clearing state from any step.
+- Callback payloads stay short and stable (`menu:`, `cur:`, `pay:`, `debt:`, … in `CallbackData`).
+- Resolve scoped services inside update processing (do not capture scoped DbContext in singletons).
+- Prefer IPv4-safe Telegram HTTP client (`TelegramBotClientFactory`) when changing HTTP setup — Docker Desktop often breaks IPv6 to `api.telegram.org`.
+- Long polling: `HttpClient.Timeout = Timeout.InfiniteTimeSpan`; retry loop on transient API failures.

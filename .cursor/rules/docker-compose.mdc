@@ -1,0 +1,13 @@
+---
+description: Docker Compose and Dockerfile conventions for local/VPS runs
+globs: Dockerfile,docker-compose.yml,.dockerignore,.env.example
+alwaysApply: false
+---
+
+# Docker
+
+- Keep host ports `5432` (Postgres) and `6379` (Redis) unless the user asks otherwise.
+- Bot talks to services by Compose DNS names (`postgres`, `redis`), not `localhost`.
+- `.dockerignore` must exclude `**/bin`, `**/obj`, `.env`, and git metadata so restores stay clean.
+- Publish stage should restore as needed; avoid brittle `--no-restore` after copying full source.
+- Document new env vars in `.env.example` and README/`AGENTS.md`.

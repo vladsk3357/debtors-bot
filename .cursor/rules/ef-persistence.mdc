@@ -1,0 +1,15 @@
+---
+description: EF Core Postgres persistence and migration conventions
+globs: src/DebtorsBot.Infrastructure/Persistence/**/*.cs
+alwaysApply: false
+---
+
+# Persistence
+
+- Use EF Core + Npgsql; schema changes only via migrations.
+- Add migrations with:
+  `dotnet tool run dotnet-ef migrations add <Name> --project src/DebtorsBot.Infrastructure --startup-project src/DebtorsBot.Host --output-dir Persistence/Migrations`
+- Owner isolation columns (`OwnerTelegramUserId`) stay required on debtors/debts.
+- Reminder dedupe uniqueness: `(DebtId, Kind, ReminderDate)` on `reminder_logs`.
+- Decimal money fields use explicit precision (18,2) / rates (18,4).
+- Do not store wizard/FSM state in Postgres — that belongs in Redis.

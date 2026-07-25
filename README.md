@@ -99,6 +99,8 @@ docs/adr/                    Architecture Decision Records
 
 Architecture decisions are documented in [docs/adr/](docs/adr/README.md).
 
+Agent guidance: [AGENTS.md](AGENTS.md), Cursor rules in `.cursor/rules/`, skills in `.cursor/skills/`.
+
 ## Bot commands / menu
 
 - `/start` — main menu
