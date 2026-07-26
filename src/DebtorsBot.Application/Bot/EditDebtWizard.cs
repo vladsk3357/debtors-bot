@@ -11,17 +11,20 @@ public sealed class EditDebtWizard
     private readonly IUserService _users;
     private readonly IConversationStateStore _state;
     private readonly IBotLocalizer _localizer;
+    private readonly BotUi _ui;
 
     public EditDebtWizard(
         IDebtService debts,
         IUserService users,
         IConversationStateStore state,
-        IBotLocalizer localizer)
+        IBotLocalizer localizer,
+        BotUi ui)
     {
         _debts = debts;
         _users = users;
         _state = state;
         _localizer = localizer;
+        _ui = ui;
     }
 
     public async Task<BotReply?> TryStartFromCallbackAsync(
@@ -77,7 +80,7 @@ public sealed class EditDebtWizard
                 return new BotReply
                 {
                     Text = _localizer.Get(LocaleKeys.SteppedBack, lang),
-                    ReplyKeyboard = MainReplyKeyboard(lang)
+                    ReplyKeyboard = _ui.MainReplyKeyboard(lang)
                 };
             }
 
@@ -99,7 +102,7 @@ public sealed class EditDebtWizard
                                _ => throw new ArgumentOutOfRangeException(nameof(summary.TrackHealth), summary.TrackHealth, null)
                            }),
                 InlineKeyboard = DebtActionKeyboard(summary, lang),
-                ReplyKeyboard = MainReplyKeyboard(lang)
+                ReplyKeyboard = _ui.MainReplyKeyboard(lang)
             };
         }
 
@@ -112,7 +115,7 @@ public sealed class EditDebtWizard
             {
                 Text = _localizer.Get(LocaleKeys.SteppedBack, lang) + "\n\n" +
                        _localizer.Get(LocaleKeys.AddDebtAskInterest, lang),
-                InlineKeyboard = InterestKeyboard(lang)
+                InlineKeyboard = _ui.InterestKeyboard(lang)
             };
         }
 
@@ -204,14 +207,14 @@ public sealed class EditDebtWizard
             WizardSteps.Currency => new BotReply
             {
                 Text = _localizer.Get(LocaleKeys.AddDebtAskCurrency, lang),
-                InlineKeyboard = CurrencyKeyboard()
+                InlineKeyboard = _ui.CurrencyKeyboard()
             },
             WizardSteps.BorrowedOn => DatePrompt(lang, LocaleKeys.AddDebtAskBorrowedOn),
             WizardSteps.DueOn => DatePrompt(lang, LocaleKeys.AddDebtAskDueOn),
             WizardSteps.Interest => new BotReply
             {
                 Text = _localizer.Get(LocaleKeys.AddDebtAskInterest, lang),
-                InlineKeyboard = InterestKeyboard(lang)
+                InlineKeyboard = _ui.InterestKeyboard(lang)
             },
             WizardSteps.Notes => new BotReply
             {
@@ -250,7 +253,7 @@ public sealed class EditDebtWizard
             return new BotReply
             {
                 Text = _localizer.Get(LocaleKeys.AddDebtAskCurrency, lang),
-                InlineKeyboard = CurrencyKeyboard()
+                InlineKeyboard = _ui.CurrencyKeyboard()
             };
         }
 
@@ -313,7 +316,7 @@ public sealed class EditDebtWizard
             return new BotReply
             {
                 Text = _localizer.Get(LocaleKeys.AddDebtAskInterest, lang),
-                InlineKeyboard = InterestKeyboard(lang)
+                InlineKeyboard = _ui.InterestKeyboard(lang)
             };
         }
 
@@ -430,7 +433,7 @@ public sealed class EditDebtWizard
             return new BotReply
             {
                 Text = _localizer.Get(LocaleKeys.DebtNotEditable, lang),
-                ReplyKeyboard = MainReplyKeyboard(lang)
+                ReplyKeyboard = _ui.MainReplyKeyboard(lang)
             };
         }
 
@@ -444,7 +447,7 @@ public sealed class EditDebtWizard
                 summary.Currency,
                 summary.DueOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
             InlineKeyboard = DebtActionKeyboard(summary, lang),
-            ReplyKeyboard = MainReplyKeyboard(lang)
+            ReplyKeyboard = _ui.MainReplyKeyboard(lang)
         };
     }
 
@@ -514,37 +517,8 @@ public sealed class EditDebtWizard
     private BotReply DatePrompt(string lang, string key) => new()
     {
         Text = _localizer.Get(key, lang),
-        InlineKeyboard =
-        [
-            [new BotButton { Text = _localizer.Get(LocaleKeys.Today, lang), CallbackData = CallbackData.DateToday }]
-        ]
+        InlineKeyboard = _ui.DateInline(lang)
     };
-
-    private IReadOnlyList<IReadOnlyList<BotButton>> CurrencyKeyboard() =>
-    [
-        [
-            new BotButton { Text = "₴ UAH", CallbackData = CallbackData.CurrencyPrefix + "UAH" },
-            new BotButton { Text = "€ EUR", CallbackData = CallbackData.CurrencyPrefix + "EUR" },
-            new BotButton { Text = "$ USD", CallbackData = CallbackData.CurrencyPrefix + "USD" }
-        ]
-    ];
-
-    private IReadOnlyList<IReadOnlyList<BotButton>> InterestKeyboard(string lang) =>
-    [
-        [new BotButton { Text = _localizer.Get(LocaleKeys.UseDefaults, lang), CallbackData = CallbackData.UseDefaultsInterest }],
-        [
-            new BotButton { Text = _localizer.Get(LocaleKeys.InterestNone, lang), CallbackData = CallbackData.InterestPrefix + InterestType.None },
-            new BotButton { Text = _localizer.Get(LocaleKeys.InterestFixed, lang), CallbackData = CallbackData.InterestPrefix + InterestType.FixedFee },
-            new BotButton { Text = _localizer.Get(LocaleKeys.InterestPercent, lang), CallbackData = CallbackData.InterestPrefix + InterestType.PercentOfPrincipal }
-        ]
-    ];
-
-    private IReadOnlyList<IReadOnlyList<string>> MainReplyKeyboard(string lang) =>
-    [
-        [_localizer.Get(LocaleKeys.MenuAddDebt, lang), _localizer.Get(LocaleKeys.MenuMyDebts, lang)],
-        [_localizer.Get(LocaleKeys.MenuRecordPayment, lang), _localizer.Get(LocaleKeys.MenuHealth, lang)],
-        [_localizer.Get(LocaleKeys.MenuSettings, lang)]
-    ];
 }
 
 internal static class BotInput

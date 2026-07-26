@@ -7,7 +7,10 @@ public static class DependencyInjection
 {
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
+        services.AddScoped<BotUi>();
         services.AddScoped<UpdateRouter>();
+        services.AddScoped<AddDebtWizard>();
+        services.AddScoped<PaymentWizard>();
         services.AddScoped<EditDebtWizard>();
         return services;
     }
