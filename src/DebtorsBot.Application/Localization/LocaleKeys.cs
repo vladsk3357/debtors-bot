@@ -42,6 +42,7 @@ public static class LocaleKeys
     public const string HealthSectionOffTrack = "Health.SectionOffTrack";
     public const string HealthSectionAtRisk = "Health.SectionAtRisk";
     public const string PaymentAskAmount = "Payment.AskAmount";
+    public const string PaymentAskPaidOn = "Payment.AskPaidOn";
     public const string PaymentAskMethod = "Payment.AskMethod";
     public const string PaymentAskOtherNote = "Payment.AskOtherNote";
     public const string PaymentMethodCash = "Payment.Method.Cash";

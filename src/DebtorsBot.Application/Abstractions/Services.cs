@@ -34,12 +34,14 @@ public interface IDebtService
         long ownerTelegramUserId,
         Guid debtId,
         decimal amount,
+        DateOnly paidOn,
         PaymentMethod method,
         string? note,
         CancellationToken ct = default);
     Task<DebtSummary?> MarkPaidAsync(
         long ownerTelegramUserId,
         Guid debtId,
+        DateOnly paidOn,
         PaymentMethod method,
         string? note,
         CancellationToken ct = default);

@@ -168,6 +168,7 @@ public sealed class DebtService : IDebtService
         long ownerTelegramUserId,
         Guid debtId,
         decimal amount,
+        DateOnly paidOn,
         PaymentMethod method,
         string? note,
         CancellationToken ct = default)
@@ -186,6 +187,7 @@ public sealed class DebtService : IDebtService
         {
             DebtId = debt.Id,
             Amount = amount,
+            PaidAt = ToPaidAt(paidOn),
             Method = method,
             Note = note
         });
@@ -199,6 +201,7 @@ public sealed class DebtService : IDebtService
     public async Task<DebtSummary?> MarkPaidAsync(
         long ownerTelegramUserId,
         Guid debtId,
+        DateOnly paidOn,
         PaymentMethod method,
         string? note,
         CancellationToken ct = default)
@@ -220,6 +223,7 @@ public sealed class DebtService : IDebtService
             {
                 DebtId = debt.Id,
                 Amount = remaining,
+                PaidAt = ToPaidAt(paidOn),
                 Method = method,
                 Note = string.IsNullOrWhiteSpace(note) ? "Marked paid" : note.Trim()
             });
@@ -229,6 +233,14 @@ public sealed class DebtService : IDebtService
         debt.UpdatedAt = DateTimeOffset.UtcNow;
         await _db.SaveChangesAsync(ct);
         return ToSummary(debt);
+    }
+
+    private static DateTimeOffset ToPaidAt(DateOnly paidOn)
+    {
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        return paidOn == today
+            ? DateTimeOffset.UtcNow
+            : new DateTimeOffset(paidOn.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
     }
 
     public async Task<DebtSummary?> UpdateDebtAsync(

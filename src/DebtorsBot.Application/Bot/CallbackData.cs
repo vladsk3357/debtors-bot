@@ -50,6 +50,7 @@ public static class WizardSteps
     public const string Confirm = "Confirm";
     public const string SelectDebt = "SelectDebt";
     public const string PaymentAmount = "PaymentAmount";
+    public const string PaymentPaidOn = "PaymentPaidOn";
     public const string PaymentMethod = "PaymentMethod";
     public const string PaymentOtherNote = "PaymentOtherNote";
     public const string Menu = "Menu";
