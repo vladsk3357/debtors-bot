@@ -48,10 +48,10 @@ public sealed class UserService : IUserService
     {
         if (string.IsNullOrWhiteSpace(languageCode))
         {
-            return null;
+            return "uk";
         }
 
-        return languageCode.StartsWith("uk", StringComparison.OrdinalIgnoreCase) ? "uk" : "en";
+        return languageCode.StartsWith("en", StringComparison.OrdinalIgnoreCase) ? "en" : "uk";
     }
 }
 

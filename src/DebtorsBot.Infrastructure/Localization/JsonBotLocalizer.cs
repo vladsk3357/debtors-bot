@@ -202,9 +202,9 @@ public sealed class JsonBotLocalizer : IBotLocalizer
     {
         if (string.IsNullOrWhiteSpace(language))
         {
-            return "en";
+            return "uk";
         }
 
-        return language.StartsWith("uk", StringComparison.OrdinalIgnoreCase) ? "uk" : "en";
+        return language.StartsWith("en", StringComparison.OrdinalIgnoreCase) ? "en" : "uk";
     }
 }

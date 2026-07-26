@@ -37,7 +37,7 @@ public sealed class DebtReminderJob
                 continue;
             }
 
-            var lang = candidate.OwnerLanguage ?? "en";
+            var lang = candidate.OwnerLanguage ?? "uk";
             var key = candidate.Kind switch
             {
                 ReminderKind.DueInThreeDays => LocaleKeys.ReminderDueSoon,

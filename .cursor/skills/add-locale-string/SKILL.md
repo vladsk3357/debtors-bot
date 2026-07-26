@@ -17,5 +17,5 @@ description: >-
 
 ## Notes
 
-- Language resolution: user override → Telegram `language_code` (`uk*` → uk, else en).
+- Language resolution: user override → Telegram `language_code` (`en*` → en, else uk).
 - Prefer short Telegram-friendly wording.

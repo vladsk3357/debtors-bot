@@ -40,7 +40,7 @@ public sealed class UpdateRouter
     public async Task<BotReply> HandleAsync(BotUpdate update, CancellationToken ct = default)
     {
         var user = await _users.GetOrCreateAsync(update.TelegramUserId, update.LanguageCode, ct);
-        var lang = user.Language ?? update.LanguageCode ?? "en";
+        var lang = user.Language ?? update.LanguageCode ?? "uk";
 
         if (ConversationNavigation.IsCancel(update, _localizer, lang))
         {
