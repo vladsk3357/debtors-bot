@@ -27,11 +27,11 @@ public sealed class DebtReminderJob
         var bot = scope.ServiceProvider.GetRequiredService<ITelegramBotClient>();
         var localizer = scope.ServiceProvider.GetRequiredService<IBotLocalizer>();
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        var candidates = await debts.GetReminderCandidatesAsync(today);
+        var utcNow = DateTimeOffset.UtcNow;
+        var candidates = await debts.GetReminderCandidatesAsync(utcNow);
         foreach (var candidate in candidates)
         {
-            var logged = await debts.TryLogReminderAsync(candidate.DebtId, candidate.Kind, today);
+            var logged = await debts.TryLogReminderAsync(candidate.DebtId, candidate.Kind, candidate.LocalToday);
             if (!logged)
             {
                 continue;

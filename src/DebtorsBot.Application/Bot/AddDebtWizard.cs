@@ -198,7 +198,7 @@ public sealed class AddDebtWizard
             }
             case WizardSteps.BorrowedOn:
             {
-                if (!BotInput.TryParseDate(update, out var date))
+                if (!BotInput.TryParseDate(update, UserDate.Today(user), out var date))
                 {
                     return new BotReply
                     {
@@ -218,7 +218,7 @@ public sealed class AddDebtWizard
             }
             case WizardSteps.DueOn:
             {
-                if (!BotInput.TryParseDate(update, out var date))
+                if (!BotInput.TryParseDate(update, UserDate.Today(user), out var date))
                 {
                     return new BotReply
                     {
@@ -387,7 +387,7 @@ public sealed class AddDebtWizard
                 if (state.Data.TryGetValue("DisplayName", out var displayName))
                 {
                     state.Data.TryGetValue("Username", out var username);
-                    var today = DateOnly.FromDateTime(DateTime.UtcNow);
+                    var today = UserDate.Today(user);
                     var trust = await _debts.GetLendingTrustAsync(
                         user.TelegramUserId,
                         displayName,
@@ -488,7 +488,7 @@ public sealed class AddDebtWizard
         state.Step = WizardSteps.Amount;
         await _state.SetAsync(user.TelegramUserId, state, ct: ct);
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var today = UserDate.Today(user);
         var trust = await _debts.GetLendingTrustAsync(
             user.TelegramUserId,
             displayName,

@@ -264,7 +264,7 @@ public sealed class EditDebtWizard
     private async Task<BotReply> HandleBorrowedOnAsync(
         Domain.Entities.User user, string lang, Guid debtId, BotUpdate update, CancellationToken ct)
     {
-        if (!BotInput.TryParseDate(update, out var date))
+        if (!BotInput.TryParseDate(update, UserDate.Today(user), out var date))
         {
             return DatePrompt(lang, LocaleKeys.InvalidDate);
         }
@@ -276,7 +276,7 @@ public sealed class EditDebtWizard
     private async Task<BotReply> HandleDueOnAsync(
         Domain.Entities.User user, string lang, Guid debtId, BotUpdate update, CancellationToken ct)
     {
-        if (!BotInput.TryParseDate(update, out var date))
+        if (!BotInput.TryParseDate(update, UserDate.Today(user), out var date))
         {
             return DatePrompt(lang, LocaleKeys.InvalidDate);
         }
@@ -543,11 +543,11 @@ internal static class BotInput
                && amount > 0;
     }
 
-    public static bool TryParseDate(BotUpdate update, out DateOnly date)
+    public static bool TryParseDate(BotUpdate update, DateOnly today, out DateOnly date)
     {
         if (update.CallbackData == CallbackData.DateToday)
         {
-            date = DateOnly.FromDateTime(DateTime.UtcNow);
+            date = today;
             return true;
         }
 

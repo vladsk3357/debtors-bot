@@ -24,6 +24,8 @@ public sealed class AppDbContext : DbContext
             e.HasKey(x => x.TelegramUserId);
             e.Property(x => x.Language).HasMaxLength(8);
             e.Property(x => x.TimeZone).HasMaxLength(64).IsRequired();
+            e.Property(x => x.ReminderHourLocal).HasDefaultValue(9);
+            e.Property(x => x.RemindersMuted).HasDefaultValue(false);
             e.Property(x => x.DefaultCurrency).HasConversion<string>().HasMaxLength(8);
             e.Property(x => x.DefaultInterestType).HasConversion<string>().HasMaxLength(32);
             e.Property(x => x.DefaultInterestRate).HasPrecision(18, 4);

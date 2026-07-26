@@ -26,6 +26,16 @@ public static class CallbackData
     public const string SettingsLanguagePrefix = "set:lang:";
     public const string SettingsCurrencyPrefix = "set:cur:";
     public const string SettingsInterestPrefix = "set:int:";
+    public const string SettingsTimezoneMenu = "set:tzmenu";
+    public const string SettingsTimezonePrefix = "set:tz:";
+    public const string SettingsRemindersMenu = "set:rmmenu";
+    public const string SettingsReminderHourPrefix = "set:rh:";
+    public const string SettingsRemindersMute = "set:rmute";
+    public const string SettingsRemindersUnmute = "set:runmute";
+    public const string SettingsLanguageMenu = "set:langmenu";
+    public const string SettingsCurrencyMenu = "set:curmenu";
+    public const string SettingsInterestMenu = "set:intmenu";
+    public const string SettingsBack = "set:back";
     public const string DateToday = "date:today";
 }
 

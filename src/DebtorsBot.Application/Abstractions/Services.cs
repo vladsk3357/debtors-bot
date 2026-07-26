@@ -50,13 +50,15 @@ public interface IDebtService
         string? note,
         CancellationToken ct = default);
     Task<DebtSummary?> UpdateDebtAsync(long ownerTelegramUserId, Guid debtId, DebtUpdate update, CancellationToken ct = default);
-    Task<IReadOnlyList<DebtReminderCandidate>> GetReminderCandidatesAsync(DateOnly todayUtc, CancellationToken ct = default);
+    Task<IReadOnlyList<DebtReminderCandidate>> GetReminderCandidatesAsync(
+        DateTimeOffset utcNow,
+        CancellationToken ct = default);
     Task<bool> TryLogReminderAsync(Guid debtId, ReminderKind kind, DateOnly reminderDate, CancellationToken ct = default);
     Task<LendingTrustAdvice> GetLendingTrustAsync(
         long ownerTelegramUserId,
         string displayName,
         string? telegramUsername,
-        DateOnly todayUtc,
+        DateOnly today,
         CancellationToken ct = default);
 }
 
@@ -109,4 +111,5 @@ public sealed record DebtReminderCandidate(
     decimal Remaining,
     CurrencyCode Currency,
     DateOnly DueOn,
+    DateOnly LocalToday,
     ReminderKind Kind);

@@ -17,3 +17,4 @@ This folder captures significant technical decisions for Debtors Bot.
 | [0011](0011-portfolio-track-health.md) | Portfolio track health (on track / at risk / off track) | Accepted |
 | [0012](0012-debtor-lending-trust.md) | Debtor lending trust advice | Accepted |
 | [0013](0013-debtor-history-ledger.md) | Per-debtor history ledger (text) | Accepted |
+| [0014](0014-user-timezone-reminder-prefs.md) | User timezone and reminder preferences | Accepted |

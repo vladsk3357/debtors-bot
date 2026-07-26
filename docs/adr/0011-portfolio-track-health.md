@@ -9,7 +9,7 @@ Users want a PM-style signal for whether debts are healthy vs needing attention,
 
 ## Decision
 
-Derive schedule health from due date vs today (UTC) for open debts with remaining balance:
+Derive schedule health from due date vs today for open debts with remaining balance:
 
 - **Off track**: due date in the past
 - **At risk**: due today through 3 days ahead (aligned with reminder window)
@@ -28,7 +28,7 @@ Health is computed, not stored.
 
 - Instant visibility of overdue and soon-due debts.
 - Does not consider custom “promised” dates beyond `DueOn`.
-- Uses UTC calendar dates (same as reminders’ date basis today).
+- “Today” is the owner’s local calendar day (see ADR 0014; previously UTC).
 
 ## Alternatives considered
 

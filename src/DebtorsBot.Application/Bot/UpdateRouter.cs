@@ -109,7 +109,7 @@ public sealed class UpdateRouter
 
         if (MatchesMenu(text, lang, LocaleKeys.MenuSettings) || text.Equals("/settings", StringComparison.OrdinalIgnoreCase))
         {
-            return SettingsMenu(lang);
+            return SettingsMenu(user, lang);
         }
 
         return new BotReply
@@ -152,9 +152,34 @@ public sealed class UpdateRouter
             return await PortfolioHealthAsync(user.TelegramUserId, lang, ct);
         }
 
-        if (data == CallbackData.MenuSettings)
+        if (data == CallbackData.MenuSettings || data == CallbackData.SettingsBack)
         {
-            return SettingsMenu(lang);
+            return SettingsMenu(user, lang);
+        }
+
+        if (data == CallbackData.SettingsLanguageMenu)
+        {
+            return SettingsLanguageMenu(lang);
+        }
+
+        if (data == CallbackData.SettingsCurrencyMenu)
+        {
+            return SettingsCurrencyMenu(lang);
+        }
+
+        if (data == CallbackData.SettingsInterestMenu)
+        {
+            return SettingsInterestMenu(lang);
+        }
+
+        if (data == CallbackData.SettingsTimezoneMenu)
+        {
+            return SettingsTimezoneMenu(user, lang);
+        }
+
+        if (data == CallbackData.SettingsRemindersMenu)
+        {
+            return SettingsRemindersMenu(user, lang);
         }
 
         if (data.StartsWith(CallbackData.SettingsLanguagePrefix, StringComparison.Ordinal))
@@ -194,6 +219,65 @@ public sealed class UpdateRouter
             return new BotReply
             {
                 Text = _localizer.Get(LocaleKeys.InterestSet, lang, code),
+                ReplyKeyboard = _ui.MainReplyKeyboard(lang)
+            };
+        }
+
+        if (data.StartsWith(CallbackData.SettingsTimezonePrefix, StringComparison.Ordinal))
+        {
+            var tz = data[CallbackData.SettingsTimezonePrefix.Length..];
+            if (SettingsTimeZones.IsAllowed(tz))
+            {
+                await _users.UpdateSettingsAsync(user.TelegramUserId, u => u.TimeZone = tz, ct);
+                user.TimeZone = tz;
+            }
+
+            return new BotReply
+            {
+                Text = _localizer.Get(LocaleKeys.SettingsTimezoneSet, lang, user.TimeZone),
+                InlineKeyboard = SettingsTimezoneRows(user, lang),
+                ReplyKeyboard = _ui.MainReplyKeyboard(lang)
+            };
+        }
+
+        if (data.StartsWith(CallbackData.SettingsReminderHourPrefix, StringComparison.Ordinal))
+        {
+            var hourText = data[CallbackData.SettingsReminderHourPrefix.Length..];
+            if (int.TryParse(hourText, out var hour) && hour is >= 0 and <= 23
+                && SettingsTimeZones.ReminderHourPresets.Contains(hour))
+            {
+                await _users.UpdateSettingsAsync(user.TelegramUserId, u => u.ReminderHourLocal = hour, ct);
+                user.ReminderHourLocal = hour;
+            }
+
+            return new BotReply
+            {
+                Text = _localizer.Get(LocaleKeys.SettingsReminderHourSet, lang, user.ReminderHourLocal),
+                InlineKeyboard = SettingsRemindersRows(user, lang),
+                ReplyKeyboard = _ui.MainReplyKeyboard(lang)
+            };
+        }
+
+        if (data == CallbackData.SettingsRemindersMute)
+        {
+            await _users.UpdateSettingsAsync(user.TelegramUserId, u => u.RemindersMuted = true, ct);
+            user.RemindersMuted = true;
+            return new BotReply
+            {
+                Text = _localizer.Get(LocaleKeys.SettingsRemindersMuted, lang),
+                InlineKeyboard = SettingsRemindersRows(user, lang),
+                ReplyKeyboard = _ui.MainReplyKeyboard(lang)
+            };
+        }
+
+        if (data == CallbackData.SettingsRemindersUnmute)
+        {
+            await _users.UpdateSettingsAsync(user.TelegramUserId, u => u.RemindersMuted = false, ct);
+            user.RemindersMuted = false;
+            return new BotReply
+            {
+                Text = _localizer.Get(LocaleKeys.SettingsRemindersUnmuted, lang),
+                InlineKeyboard = SettingsRemindersRows(user, lang),
                 ReplyKeyboard = _ui.MainReplyKeyboard(lang)
             };
         }
@@ -632,9 +716,30 @@ public sealed class UpdateRouter
         ReplyKeyboard = _ui.MainReplyKeyboard(lang)
     };
 
-    private BotReply SettingsMenu(string lang) => new()
+    private BotReply SettingsMenu(Domain.Entities.User user, string lang) => new()
     {
-        Text = _localizer.Get(LocaleKeys.SettingsMenu, lang),
+        Text = _localizer.Get(
+            LocaleKeys.SettingsMenu,
+            lang,
+            user.TimeZone,
+            user.ReminderHourLocal,
+            user.RemindersMuted
+                ? _localizer.Get(LocaleKeys.SettingsStatusMuted, lang)
+                : _localizer.Get(LocaleKeys.SettingsStatusActive, lang)),
+        InlineKeyboard =
+        [
+            [new BotButton { Text = _localizer.Get(LocaleKeys.SettingsLanguage, lang), CallbackData = CallbackData.SettingsLanguageMenu }],
+            [new BotButton { Text = _localizer.Get(LocaleKeys.SettingsCurrency, lang), CallbackData = CallbackData.SettingsCurrencyMenu }],
+            [new BotButton { Text = _localizer.Get(LocaleKeys.SettingsInterest, lang), CallbackData = CallbackData.SettingsInterestMenu }],
+            [new BotButton { Text = _localizer.Get(LocaleKeys.SettingsTimezone, lang), CallbackData = CallbackData.SettingsTimezoneMenu }],
+            [new BotButton { Text = _localizer.Get(LocaleKeys.SettingsReminders, lang), CallbackData = CallbackData.SettingsRemindersMenu }]
+        ],
+        ReplyKeyboard = _ui.MainReplyKeyboard(lang)
+    };
+
+    private BotReply SettingsLanguageMenu(string lang) => new()
+    {
+        Text = _localizer.Get(LocaleKeys.SettingsLanguage, lang),
         InlineKeyboard =
         [
             [
@@ -642,19 +747,116 @@ public sealed class UpdateRouter
                 new BotButton { Text = "Українська", CallbackData = CallbackData.SettingsLanguagePrefix + "uk" },
                 new BotButton { Text = "Суржик", CallbackData = CallbackData.SettingsLanguagePrefix + "sur" }
             ],
+            [new BotButton { Text = _localizer.Get(LocaleKeys.SettingsBack, lang), CallbackData = CallbackData.SettingsBack }]
+        ],
+        ReplyKeyboard = _ui.MainReplyKeyboard(lang)
+    };
+
+    private BotReply SettingsCurrencyMenu(string lang) => new()
+    {
+        Text = _localizer.Get(LocaleKeys.SettingsCurrency, lang),
+        InlineKeyboard =
+        [
             [
                 new BotButton { Text = "₴ UAH", CallbackData = CallbackData.SettingsCurrencyPrefix + "UAH" },
                 new BotButton { Text = "€ EUR", CallbackData = CallbackData.SettingsCurrencyPrefix + "EUR" },
                 new BotButton { Text = "$ USD", CallbackData = CallbackData.SettingsCurrencyPrefix + "USD" }
             ],
+            [new BotButton { Text = _localizer.Get(LocaleKeys.SettingsBack, lang), CallbackData = CallbackData.SettingsBack }]
+        ],
+        ReplyKeyboard = _ui.MainReplyKeyboard(lang)
+    };
+
+    private BotReply SettingsInterestMenu(string lang) => new()
+    {
+        Text = _localizer.Get(LocaleKeys.SettingsInterest, lang),
+        InlineKeyboard =
+        [
             [
                 new BotButton { Text = _localizer.Get(LocaleKeys.InterestNone, lang), CallbackData = CallbackData.SettingsInterestPrefix + InterestType.None },
                 new BotButton { Text = _localizer.Get(LocaleKeys.InterestFixed, lang), CallbackData = CallbackData.SettingsInterestPrefix + InterestType.FixedFee },
                 new BotButton { Text = _localizer.Get(LocaleKeys.InterestPercent, lang), CallbackData = CallbackData.SettingsInterestPrefix + InterestType.PercentOfPrincipal }
-            ]
+            ],
+            [new BotButton { Text = _localizer.Get(LocaleKeys.SettingsBack, lang), CallbackData = CallbackData.SettingsBack }]
         ],
         ReplyKeyboard = _ui.MainReplyKeyboard(lang)
     };
+
+    private BotReply SettingsTimezoneMenu(Domain.Entities.User user, string lang) => new()
+    {
+        Text = _localizer.Get(LocaleKeys.SettingsTimezoneMenu, lang, user.TimeZone),
+        InlineKeyboard = SettingsTimezoneRows(user, lang),
+        ReplyKeyboard = _ui.MainReplyKeyboard(lang)
+    };
+
+    private BotReply SettingsRemindersMenu(Domain.Entities.User user, string lang) => new()
+    {
+        Text = _localizer.Get(
+            LocaleKeys.SettingsRemindersMenu,
+            lang,
+            user.ReminderHourLocal,
+            user.RemindersMuted
+                ? _localizer.Get(LocaleKeys.SettingsStatusMuted, lang)
+                : _localizer.Get(LocaleKeys.SettingsStatusActive, lang)),
+        InlineKeyboard = SettingsRemindersRows(user, lang),
+        ReplyKeyboard = _ui.MainReplyKeyboard(lang)
+    };
+
+    private List<List<BotButton>> SettingsTimezoneRows(Domain.Entities.User user, string lang)
+    {
+        var rows = new List<List<BotButton>>();
+        var current = new List<BotButton>();
+        foreach (var (id, label) in SettingsTimeZones.Options)
+        {
+            var mark = string.Equals(user.TimeZone, id, StringComparison.Ordinal) ? "✓ " : "";
+            current.Add(new BotButton
+            {
+                Text = mark + label,
+                CallbackData = CallbackData.SettingsTimezonePrefix + id
+            });
+            if (current.Count < 3)
+            {
+                continue;
+            }
+
+            rows.Add(current);
+            current = [];
+        }
+
+        if (current.Count > 0)
+        {
+            rows.Add(current);
+        }
+
+        rows.Add([new BotButton { Text = _localizer.Get(LocaleKeys.SettingsBack, lang), CallbackData = CallbackData.SettingsBack }]);
+        return rows;
+    }
+
+    private List<List<BotButton>> SettingsRemindersRows(Domain.Entities.User user, string lang)
+    {
+        var hourRow = SettingsTimeZones.ReminderHourPresets
+            .Select(h => new BotButton
+            {
+                Text = (user.ReminderHourLocal == h ? "✓ " : "") + $"{h:00}:00",
+                CallbackData = CallbackData.SettingsReminderHourPrefix + h
+            })
+            .ToList();
+
+        var muteCallback = user.RemindersMuted
+            ? CallbackData.SettingsRemindersUnmute
+            : CallbackData.SettingsRemindersMute;
+        var muteLabel = user.RemindersMuted
+            ? _localizer.Get(LocaleKeys.SettingsMuteOff, lang)
+            : _localizer.Get(LocaleKeys.SettingsMuteOn, lang);
+
+        return
+        [
+            hourRow.Take(3).ToList(),
+            hourRow.Skip(3).ToList(),
+            [new BotButton { Text = muteLabel, CallbackData = muteCallback }],
+            [new BotButton { Text = _localizer.Get(LocaleKeys.SettingsBack, lang), CallbackData = CallbackData.SettingsBack }]
+        ];
+    }
 
     private bool MatchesMenu(string text, string lang, string key) =>
         text.Equals(_localizer.Get(key, lang), StringComparison.OrdinalIgnoreCase);

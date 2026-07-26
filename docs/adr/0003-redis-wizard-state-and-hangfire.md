@@ -12,7 +12,7 @@ Multi-step Telegram wizards need short-lived per-user state. Reminders need a jo
 Use Redis for:
 
 1. Conversation/wizard FSM state keyed by Telegram user id (TTL ~45 minutes)
-2. Hangfire storage for the daily reminder sweep
+2. Hangfire storage for the reminder sweep (hourly; see ADR 0014)
 
 Durable business data (debts, payments, reminder send log) stays in Postgres. Reminder dedupe uses `reminder_logs` in Postgres so job retries do not double-send.
 

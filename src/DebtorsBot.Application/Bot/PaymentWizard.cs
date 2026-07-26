@@ -71,7 +71,7 @@ public sealed class PaymentWizard
             }
             case WizardSteps.PaymentPaidOn:
             {
-                if (!TryParsePaidOn(update, out var paidOn))
+                if (!TryParsePaidOn(update, user, out var paidOn))
                 {
                     return PaidOnPrompt(lang, invalid: true);
                 }
@@ -131,7 +131,7 @@ public sealed class PaymentWizard
         {
             case WizardSteps.PaymentPaidOn:
             {
-                if (!TryParsePaidOn(update, out var paidOn))
+                if (!TryParsePaidOn(update, user, out var paidOn))
                 {
                     return PaidOnPrompt(lang, invalid: true);
                 }
@@ -350,14 +350,14 @@ public sealed class PaymentWizard
             DateTimeStyles.None,
             out paidOn);
 
-    private static bool TryParsePaidOn(BotUpdate update, out DateOnly paidOn)
+    private static bool TryParsePaidOn(BotUpdate update, Domain.Entities.User user, out DateOnly paidOn)
     {
-        if (!BotInput.TryParseDate(update, out paidOn))
+        var today = UserDate.Today(user);
+        if (!BotInput.TryParseDate(update, today, out paidOn))
         {
             return false;
         }
 
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
         if (paidOn > today)
         {
             paidOn = default;

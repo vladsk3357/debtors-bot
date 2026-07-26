@@ -78,6 +78,6 @@ public static class DependencyInjection
         recurringJobs.AddOrUpdate<DebtReminderJob>(
             "debt-reminders-daily",
             job => job.RunAsync(),
-            Cron.Daily(9, 0));
+            Cron.Hourly());
     }
 }

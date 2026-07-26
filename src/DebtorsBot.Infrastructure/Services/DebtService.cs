@@ -122,6 +122,7 @@ public sealed class DebtService : IDebtService
 
     public async Task<IReadOnlyList<DebtSummary>> ListOpenDebtsAsync(long ownerTelegramUserId, CancellationToken ct = default)
     {
+        var today = await GetOwnerLocalTodayAsync(ownerTelegramUserId, ct);
         var debts = await _db.Debts
             .AsNoTracking()
             .Include(d => d.Debtor)
@@ -131,7 +132,7 @@ public sealed class DebtService : IDebtService
             .OrderBy(d => d.DueOn)
             .ToListAsync(ct);
 
-        return debts.Select(ToSummary).ToList();
+        return debts.Select(d => ToSummary(d, today)).ToList();
     }
 
     public async Task<IReadOnlyList<DebtSummary>> ListDebtsForDebtorAsync(
@@ -139,6 +140,7 @@ public sealed class DebtService : IDebtService
         Guid debtorId,
         CancellationToken ct = default)
     {
+        var today = await GetOwnerLocalTodayAsync(ownerTelegramUserId, ct);
         var debts = await _db.Debts
             .AsNoTracking()
             .Include(d => d.Debtor)
@@ -148,7 +150,7 @@ public sealed class DebtService : IDebtService
             .ThenByDescending(d => d.DueOn)
             .ToListAsync(ct);
 
-        return debts.Select(ToSummary).ToList();
+        return debts.Select(d => ToSummary(d, today)).ToList();
     }
 
     public async Task<IReadOnlyList<DebtorListItem>> ListDebtorsAsync(long ownerTelegramUserId, CancellationToken ct = default)
@@ -172,13 +174,14 @@ public sealed class DebtService : IDebtService
 
     public async Task<DebtSummary?> GetDebtAsync(long ownerTelegramUserId, Guid debtId, CancellationToken ct = default)
     {
+        var today = await GetOwnerLocalTodayAsync(ownerTelegramUserId, ct);
         var debt = await _db.Debts
             .AsNoTracking()
             .Include(d => d.Debtor)
             .Include(d => d.Payments)
             .FirstOrDefaultAsync(d => d.Id == debtId && d.OwnerTelegramUserId == ownerTelegramUserId, ct);
 
-        return debt is null ? null : ToSummary(debt);
+        return debt is null ? null : ToSummary(debt, today);
     }
 
     public async Task<DebtSummary?> RecordPaymentAsync(
@@ -200,11 +203,12 @@ public sealed class DebtService : IDebtService
             return null;
         }
 
+        var today = await GetOwnerLocalTodayAsync(ownerTelegramUserId, ct);
         debt.Payments.Add(new Payment
         {
             DebtId = debt.Id,
             Amount = amount,
-            PaidAt = ToPaidAt(paidOn),
+            PaidAt = ToPaidAt(paidOn, today),
             Method = method,
             Note = note
         });
@@ -212,7 +216,7 @@ public sealed class DebtService : IDebtService
         debt.Status = DebtBalanceCalculator.ResolveStatus(debt);
         debt.UpdatedAt = DateTimeOffset.UtcNow;
         await _db.SaveChangesAsync(ct);
-        return ToSummary(debt);
+        return ToSummary(debt, today);
     }
 
     public async Task<DebtSummary?> MarkPaidAsync(
@@ -233,6 +237,7 @@ public sealed class DebtService : IDebtService
             return null;
         }
 
+        var ownerToday = await GetOwnerLocalTodayAsync(ownerTelegramUserId, ct);
         var remaining = DebtBalanceCalculator.Remaining(debt);
         if (remaining > 0)
         {
@@ -240,7 +245,7 @@ public sealed class DebtService : IDebtService
             {
                 DebtId = debt.Id,
                 Amount = remaining,
-                PaidAt = ToPaidAt(paidOn),
+                PaidAt = ToPaidAt(paidOn, ownerToday),
                 Method = method,
                 Note = string.IsNullOrWhiteSpace(note) ? "Marked paid" : note.Trim()
             });
@@ -249,13 +254,12 @@ public sealed class DebtService : IDebtService
         debt.Status = DebtStatus.Paid;
         debt.UpdatedAt = DateTimeOffset.UtcNow;
         await _db.SaveChangesAsync(ct);
-        return ToSummary(debt);
+        return ToSummary(debt, ownerToday);
     }
 
-    private static DateTimeOffset ToPaidAt(DateOnly paidOn)
+    private static DateTimeOffset ToPaidAt(DateOnly paidOn, DateOnly ownerLocalToday)
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
-        return paidOn == today
+        return paidOn == ownerLocalToday
             ? DateTimeOffset.UtcNow
             : new DateTimeOffset(paidOn.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
     }
@@ -339,11 +343,12 @@ public sealed class DebtService : IDebtService
         debt.Status = DebtBalanceCalculator.ResolveStatus(debt);
         debt.UpdatedAt = DateTimeOffset.UtcNow;
         await _db.SaveChangesAsync(ct);
-        return ToSummary(debt);
+        var today = await GetOwnerLocalTodayAsync(ownerTelegramUserId, ct);
+        return ToSummary(debt, today);
     }
 
     public async Task<IReadOnlyList<DebtReminderCandidate>> GetReminderCandidatesAsync(
-        DateOnly todayUtc,
+        DateTimeOffset utcNow,
         CancellationToken ct = default)
     {
         var openStatuses = new[] { DebtStatus.Open, DebtStatus.PartiallyPaid };
@@ -358,20 +363,15 @@ public sealed class DebtService : IDebtService
         var candidates = new List<DebtReminderCandidate>();
         foreach (var debt in debts)
         {
-            ReminderKind? kind = null;
-            if (debt.DueOn == todayUtc.AddDays(3))
+            var owner = debt.Owner;
+            var localHour = UserClock.GetLocalHour(owner.TimeZone, utcNow);
+            if (!ReminderClassifier.ShouldSendThisHour(owner.RemindersMuted, owner.ReminderHourLocal, localHour))
             {
-                kind = ReminderKind.DueInThreeDays;
-            }
-            else if (debt.DueOn == todayUtc)
-            {
-                kind = ReminderKind.DueToday;
-            }
-            else if (debt.DueOn < todayUtc)
-            {
-                kind = ReminderKind.Overdue;
+                continue;
             }
 
+            var localToday = UserClock.GetLocalDate(owner.TimeZone, utcNow);
+            var kind = ReminderClassifier.Classify(debt.DueOn, localToday);
             if (kind is null)
             {
                 continue;
@@ -380,12 +380,13 @@ public sealed class DebtService : IDebtService
             candidates.Add(new DebtReminderCandidate(
                 debt.Id,
                 debt.OwnerTelegramUserId,
-                debt.Owner.Language,
-                debt.Owner.TimeZone,
+                owner.Language,
+                owner.TimeZone,
                 debt.Debtor.DisplayName,
                 DebtBalanceCalculator.Remaining(debt),
                 debt.Currency,
                 debt.DueOn,
+                localToday,
                 kind.Value));
         }
 
@@ -428,13 +429,13 @@ public sealed class DebtService : IDebtService
         long ownerTelegramUserId,
         string displayName,
         string? telegramUsername,
-        DateOnly todayUtc,
+        DateOnly today,
         CancellationToken ct = default)
     {
         var debtor = await FindDebtorAsync(ownerTelegramUserId, displayName, telegramUsername, ct);
         if (debtor is null)
         {
-            return LendingTrustEvaluator.Evaluate([], todayUtc);
+            return LendingTrustEvaluator.Evaluate([], today);
         }
 
         var debts = await _db.Debts
@@ -443,7 +444,17 @@ public sealed class DebtService : IDebtService
             .Where(d => d.OwnerTelegramUserId == ownerTelegramUserId && d.DebtorId == debtor.Id)
             .ToListAsync(ct);
 
-        return LendingTrustEvaluator.Evaluate(debts, todayUtc);
+        return LendingTrustEvaluator.Evaluate(debts, today);
+    }
+
+    private async Task<DateOnly> GetOwnerLocalTodayAsync(long ownerTelegramUserId, CancellationToken ct)
+    {
+        var timeZone = await _db.Users.AsNoTracking()
+            .Where(u => u.TelegramUserId == ownerTelegramUserId)
+            .Select(u => u.TimeZone)
+            .FirstOrDefaultAsync(ct);
+
+        return UserClock.GetLocalDate(timeZone, DateTimeOffset.UtcNow);
     }
 
     private async Task<Debtor?> FindDebtorAsync(
@@ -473,9 +484,8 @@ public sealed class DebtService : IDebtService
         return debtor;
     }
 
-    private static DebtSummary ToSummary(Debt debt)
+    private static DebtSummary ToSummary(Debt debt, DateOnly today)
     {
-        var today = DateOnly.FromDateTime(DateTime.UtcNow);
         var payments = debt.Payments
             .OrderBy(p => p.PaidAt)
             .Select(p => new PaymentLine(p.Amount, p.PaidAt, p.Method, p.Note))
