@@ -135,6 +135,62 @@ public sealed class DebtService : IDebtService
         return debts.Select(d => ToSummary(d, today)).ToList();
     }
 
+    public async Task<IReadOnlyList<DebtSummary>> SearchDebtsAsync(
+        long ownerTelegramUserId,
+        DebtSearchFilter filter,
+        DateOnly today,
+        CancellationToken ct = default)
+    {
+        var query = _db.Debts
+            .AsNoTracking()
+            .Include(d => d.Debtor)
+            .Include(d => d.Payments)
+            .Where(d => d.OwnerTelegramUserId == ownerTelegramUserId);
+
+        query = filter.Status switch
+        {
+            DebtStatusScope.All => query,
+            DebtStatusScope.OpenActive => query.Where(d =>
+                d.Status == DebtStatus.Open || d.Status == DebtStatus.PartiallyPaid),
+            DebtStatusScope.Paid => query.Where(d => d.Status == DebtStatus.Paid),
+            DebtStatusScope.Cancelled => query.Where(d => d.Status == DebtStatus.Cancelled),
+            _ => throw new ArgumentOutOfRangeException(nameof(filter.Status), filter.Status, null)
+        };
+
+        if (filter.Currency is { } currency)
+        {
+            query = query.Where(d => d.Currency == currency);
+        }
+
+        if (filter.DebtorId is { } debtorId)
+        {
+            query = query.Where(d => d.DebtorId == debtorId);
+        }
+
+        if (filter.DueFrom is { } dueFrom)
+        {
+            query = query.Where(d => d.DueOn >= dueFrom);
+        }
+
+        if (filter.DueTo is { } dueTo)
+        {
+            query = query.Where(d => d.DueOn <= dueTo);
+        }
+
+        var debts = await query
+            .OrderBy(d => d.DueOn)
+            .ThenByDescending(d => d.BorrowedOn)
+            .ToListAsync(ct);
+
+        IEnumerable<DebtSummary> summaries = debts.Select(d => ToSummary(d, today));
+        if (filter.Health is { } health)
+        {
+            summaries = summaries.Where(s => s.TrackHealth == health);
+        }
+
+        return summaries.ToList();
+    }
+
     public async Task<IReadOnlyList<DebtSummary>> ListDebtsForDebtorAsync(
         long ownerTelegramUserId,
         Guid debtorId,

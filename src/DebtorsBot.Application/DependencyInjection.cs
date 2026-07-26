@@ -14,6 +14,7 @@ public static class DependencyInjection
         services.AddScoped<EditDebtWizard>();
         services.AddScoped<PaymentCorrectionWizard>();
         services.AddScoped<SettingsInterestWizard>();
+        services.AddScoped<FindDebtsWizard>();
         services.AddScoped<DebtorHistoryFormatter>();
         return services;
     }

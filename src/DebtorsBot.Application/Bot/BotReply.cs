@@ -6,6 +6,15 @@ public sealed class BotReply
     public IReadOnlyList<IReadOnlyList<BotButton>>? InlineKeyboard { get; init; }
     public IReadOnlyList<IReadOnlyList<string>>? ReplyKeyboard { get; init; }
     public bool RemoveReplyKeyboard { get; init; }
+    public BotDocument? Document { get; init; }
+}
+
+public sealed class BotDocument
+{
+    public required string FileName { get; init; }
+    public required byte[] Content { get; init; }
+    public string? Caption { get; init; }
+    public string MimeType { get; init; } = "text/csv";
 }
 
 public sealed class BotButton

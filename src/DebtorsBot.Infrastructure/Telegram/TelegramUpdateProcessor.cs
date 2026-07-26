@@ -66,6 +66,25 @@ public sealed class TelegramUpdateProcessor
 
     private async Task SendReplyAsync(long chatId, BotReply reply, CancellationToken ct)
     {
+        if (reply.Document is { } document)
+        {
+            await using var stream = new MemoryStream(document.Content, writable: false);
+            var input = InputFile.FromStream(stream, document.FileName);
+            await _bot.SendDocument(
+                chatId,
+                input,
+                caption: document.Caption,
+                cancellationToken: ct);
+        }
+
+        if (string.IsNullOrEmpty(reply.Text)
+            && reply.InlineKeyboard is null
+            && reply.ReplyKeyboard is null
+            && !reply.RemoveReplyKeyboard)
+        {
+            return;
+        }
+
         ReplyMarkup? markup = null;
         if (reply.InlineKeyboard is { Count: > 0 })
         {
@@ -86,7 +105,8 @@ public sealed class TelegramUpdateProcessor
             markup = new ReplyKeyboardRemove();
         }
 
-        await _bot.SendMessage(chatId, reply.Text, replyMarkup: markup, cancellationToken: ct);
+        var text = string.IsNullOrEmpty(reply.Text) ? "\u200B" : reply.Text;
+        await _bot.SendMessage(chatId, text, replyMarkup: markup, cancellationToken: ct);
     }
 
     private static BotUpdate? Map(Update update)

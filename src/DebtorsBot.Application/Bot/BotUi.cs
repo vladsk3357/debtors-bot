@@ -16,7 +16,8 @@ public sealed class BotUi
     [
         [_localizer.Get(LocaleKeys.MenuAddDebt, lang), _localizer.Get(LocaleKeys.MenuMyDebts, lang)],
         [_localizer.Get(LocaleKeys.MenuRecordPayment, lang), _localizer.Get(LocaleKeys.MenuHistory, lang)],
-        [_localizer.Get(LocaleKeys.MenuHealth, lang), _localizer.Get(LocaleKeys.MenuSettings, lang)]
+        [_localizer.Get(LocaleKeys.MenuFind, lang), _localizer.Get(LocaleKeys.MenuHealth, lang)],
+        [_localizer.Get(LocaleKeys.MenuSettings, lang)]
     ];
 
     public IReadOnlyList<IReadOnlyList<string>> WizardReplyKeyboard(string lang) =>
@@ -24,7 +25,8 @@ public sealed class BotUi
         [_localizer.Get(LocaleKeys.NavBack, lang), _localizer.Get(LocaleKeys.NavCancel, lang)],
         [_localizer.Get(LocaleKeys.MenuAddDebt, lang), _localizer.Get(LocaleKeys.MenuMyDebts, lang)],
         [_localizer.Get(LocaleKeys.MenuRecordPayment, lang), _localizer.Get(LocaleKeys.MenuHistory, lang)],
-        [_localizer.Get(LocaleKeys.MenuHealth, lang), _localizer.Get(LocaleKeys.MenuSettings, lang)]
+        [_localizer.Get(LocaleKeys.MenuFind, lang), _localizer.Get(LocaleKeys.MenuHealth, lang)],
+        [_localizer.Get(LocaleKeys.MenuSettings, lang)]
     ];
 
     public IReadOnlyList<IReadOnlyList<BotButton>> CurrencyKeyboard() =>
@@ -85,7 +87,8 @@ public sealed class BotUi
             Text = reply.Text,
             InlineKeyboard = hasBack ? reply.InlineKeyboard : WithBackInline(lang, reply.InlineKeyboard),
             ReplyKeyboard = WizardReplyKeyboard(lang),
-            RemoveReplyKeyboard = reply.RemoveReplyKeyboard
+            RemoveReplyKeyboard = reply.RemoveReplyKeyboard,
+            Document = reply.Document
         };
     }
 

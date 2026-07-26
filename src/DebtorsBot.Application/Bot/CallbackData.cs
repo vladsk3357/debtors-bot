@@ -6,6 +6,7 @@ public static class CallbackData
     public const string MenuList = "menu:list";
     public const string MenuPay = "menu:pay";
     public const string MenuHistory = "menu:history";
+    public const string MenuFind = "menu:find";
     public const string MenuHealth = "menu:health";
     public const string MenuSettings = "menu:settings";
     public const string CurrencyPrefix = "cur:";
@@ -45,6 +46,19 @@ public static class CallbackData
     public const string PaymentCorrectionFieldPrefix = "pcf:";
     public const string PaymentCorrectionDeleteYes = "pcd:yes";
     public const string PaymentCorrectionDeleteNo = "pcd:no";
+    public const string FindStatusPrefix = "find:status:";
+    public const string FindCurrencyPrefix = "find:cur:";
+    public const string FindHealthPrefix = "find:health:";
+    public const string FindDebtorPrefix = "find:debtor:";
+    public const string FindAnyDebtor = "find:anydebtor";
+    public const string FindPickDebtor = "find:pickdebtor";
+    public const string FindDueFrom = "find:duefrom";
+    public const string FindDueTo = "find:dueto";
+    public const string FindClearDue = "find:cleardue";
+    public const string FindClear = "find:clear";
+    public const string FindResults = "find:results";
+    public const string FindExport = "find:export";
+    public const string FindBackToFilters = "find:filters";
 }
 
 public static class WizardNames
@@ -55,6 +69,7 @@ public static class WizardNames
     public const string MarkPaid = "MarkPaid";
     public const string PaymentCorrection = "PaymentCorrection";
     public const string Settings = "Settings";
+    public const string FindDebts = "FindDebts";
 }
 
 public static class WizardSteps
@@ -77,4 +92,8 @@ public static class WizardSteps
     public const string SelectPayment = "SelectPayment";
     public const string ConfirmDelete = "ConfirmDelete";
     public const string Menu = "Menu";
+    public const string PickDebtor = "PickDebtor";
+    public const string DueFrom = "DueFrom";
+    public const string DueTo = "DueTo";
+    public const string Results = "Results";
 }

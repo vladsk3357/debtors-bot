@@ -46,6 +46,7 @@ public static class ConversationNavigation
                 or CallbackData.MenuList
                 or CallbackData.MenuPay
                 or CallbackData.MenuHistory
+                or CallbackData.MenuFind
                 or CallbackData.MenuHealth
                 or CallbackData.MenuSettings;
         }
@@ -62,6 +63,7 @@ public static class ConversationNavigation
             || text.Equals("/debts", StringComparison.OrdinalIgnoreCase)
             || text.Equals("/pay", StringComparison.OrdinalIgnoreCase)
             || text.Equals("/history", StringComparison.OrdinalIgnoreCase)
+            || text.Equals("/find", StringComparison.OrdinalIgnoreCase)
             || text.Equals("/health", StringComparison.OrdinalIgnoreCase)
             || text.Equals("/status", StringComparison.OrdinalIgnoreCase)
             || text.Equals("/settings", StringComparison.OrdinalIgnoreCase))
@@ -73,6 +75,7 @@ public static class ConversationNavigation
                || Matches(text, localizer, lang, LocaleKeys.MenuMyDebts)
                || Matches(text, localizer, lang, LocaleKeys.MenuRecordPayment)
                || Matches(text, localizer, lang, LocaleKeys.MenuHistory)
+               || Matches(text, localizer, lang, LocaleKeys.MenuFind)
                || Matches(text, localizer, lang, LocaleKeys.MenuHealth)
                || Matches(text, localizer, lang, LocaleKeys.MenuSettings);
     }

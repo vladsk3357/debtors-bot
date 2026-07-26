@@ -27,6 +27,11 @@ public interface IDebtService
         CancellationToken ct = default);
 
     Task<IReadOnlyList<DebtSummary>> ListOpenDebtsAsync(long ownerTelegramUserId, CancellationToken ct = default);
+    Task<IReadOnlyList<DebtSummary>> SearchDebtsAsync(
+        long ownerTelegramUserId,
+        DebtSearchFilter filter,
+        DateOnly today,
+        CancellationToken ct = default);
     Task<IReadOnlyList<DebtSummary>> ListDebtsForDebtorAsync(
         long ownerTelegramUserId,
         Guid debtorId,
@@ -68,6 +73,22 @@ public interface IDebtService
         DateOnly today,
         CancellationToken ct = default);
 }
+
+public enum DebtStatusScope
+{
+    All = 0,
+    OpenActive = 1,
+    Paid = 2,
+    Cancelled = 3
+}
+
+public sealed record DebtSearchFilter(
+    DebtStatusScope Status = DebtStatusScope.OpenActive,
+    CurrencyCode? Currency = null,
+    DebtTrackHealth? Health = null,
+    Guid? DebtorId = null,
+    DateOnly? DueFrom = null,
+    DateOnly? DueTo = null);
 
 public sealed record DebtorListItem(Guid Id, string DisplayName, string? TelegramUsername);
 

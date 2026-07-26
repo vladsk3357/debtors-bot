@@ -18,6 +18,7 @@ public sealed class UpdateRouter
     private readonly EditDebtWizard _editDebt;
     private readonly PaymentCorrectionWizard _paymentCorrection;
     private readonly SettingsInterestWizard _settingsInterest;
+    private readonly FindDebtsWizard _findDebts;
     private readonly DebtorHistoryFormatter _history;
 
     public UpdateRouter(
@@ -31,6 +32,7 @@ public sealed class UpdateRouter
         EditDebtWizard editDebt,
         PaymentCorrectionWizard paymentCorrection,
         SettingsInterestWizard settingsInterest,
+        FindDebtsWizard findDebts,
         DebtorHistoryFormatter history)
     {
         _users = users;
@@ -43,6 +45,7 @@ public sealed class UpdateRouter
         _editDebt = editDebt;
         _paymentCorrection = paymentCorrection;
         _settingsInterest = settingsInterest;
+        _findDebts = findDebts;
         _history = history;
     }
 
@@ -107,6 +110,11 @@ public sealed class UpdateRouter
             return await ListHistoryDebtorsAsync(user.TelegramUserId, lang, ct);
         }
 
+        if (MatchesMenu(text, lang, LocaleKeys.MenuFind) || text.Equals("/find", StringComparison.OrdinalIgnoreCase))
+        {
+            return await StartFindAsync(user.TelegramUserId, lang, ct);
+        }
+
         if (MatchesMenu(text, lang, LocaleKeys.MenuHealth) || text.Equals("/health", StringComparison.OrdinalIgnoreCase) ||
             text.Equals("/status", StringComparison.OrdinalIgnoreCase))
         {
@@ -151,6 +159,11 @@ public sealed class UpdateRouter
         if (data == CallbackData.MenuHistory)
         {
             return await ListHistoryDebtorsAsync(user.TelegramUserId, lang, ct);
+        }
+
+        if (data == CallbackData.MenuFind)
+        {
+            return await StartFindAsync(user.TelegramUserId, lang, ct);
         }
 
         if (data == CallbackData.MenuHealth)
@@ -468,8 +481,40 @@ public sealed class UpdateRouter
             WizardNames.MarkPaid => await ContinueMarkPaidGuardedAsync(user, lang, state, update, ct),
             WizardNames.PaymentCorrection => await ContinuePaymentCorrectionGuardedAsync(user, lang, state, update, ct),
             WizardNames.Settings => await ContinueSettingsInterestGuardedAsync(user, lang, state, update, ct),
+            WizardNames.FindDebts => await ContinueFindGuardedAsync(user, lang, state, update, ct),
             _ => WelcomeMenu(lang)
         };
+    }
+
+    private async Task<BotReply> ContinueFindGuardedAsync(
+        Domain.Entities.User user,
+        string lang,
+        ConversationState state,
+        BotUpdate update,
+        CancellationToken ct)
+    {
+        if (update.CallbackData?.StartsWith(CallbackData.DebtPrefix, StringComparison.Ordinal) == true
+            && Guid.TryParse(update.CallbackData[CallbackData.DebtPrefix.Length..], out var debtId))
+        {
+            await _state.ClearAsync(user.TelegramUserId, ct);
+            var summary = await _debts.GetDebtAsync(user.TelegramUserId, debtId, ct);
+            if (summary is null)
+            {
+                return new BotReply { Text = _localizer.Get(LocaleKeys.DebtNotFound, lang) };
+            }
+
+            return DebtDetails(summary, lang);
+        }
+
+        var reply = await _findDebts.ContinueAsync(user, lang, state, update, ct);
+        var still = await _state.GetAsync(user.TelegramUserId, ct);
+        return still?.Wizard == WizardNames.FindDebts ? _ui.AttachWizardChrome(lang, reply) : reply;
+    }
+
+    private async Task<BotReply> StartFindAsync(long telegramUserId, string lang, CancellationToken ct)
+    {
+        var reply = await _findDebts.StartAsync(telegramUserId, lang, ct);
+        return _ui.AttachWizardChrome(lang, reply);
     }
 
     private async Task<BotReply> ContinueSettingsInterestGuardedAsync(
@@ -558,7 +603,28 @@ public sealed class UpdateRouter
             WizardNames.MarkPaid => await _payment.StepBackMarkPaidAsync(user, lang, state, ct),
             WizardNames.PaymentCorrection => await StepBackPaymentCorrectionAsync(user, lang, state, ct),
             WizardNames.Settings => await _settingsInterest.StepBackAsync(user, lang, ct),
+            WizardNames.FindDebts => await StepBackFindAsync(user, lang, state, ct),
             _ => await ExitWizardAsync(user.TelegramUserId, lang, ct)
+        };
+    }
+
+    private async Task<BotReply> StepBackFindAsync(
+        Domain.Entities.User user,
+        string lang,
+        ConversationState state,
+        CancellationToken ct)
+    {
+        var reply = await _findDebts.StepBackAsync(user, lang, state, ct);
+        var still = await _state.GetAsync(user.TelegramUserId, ct);
+        if (still?.Wizard == WizardNames.FindDebts)
+        {
+            return _ui.AttachWizardChrome(lang, reply);
+        }
+
+        return new BotReply
+        {
+            Text = reply.Text,
+            ReplyKeyboard = _ui.MainReplyKeyboard(lang)
         };
     }
 
