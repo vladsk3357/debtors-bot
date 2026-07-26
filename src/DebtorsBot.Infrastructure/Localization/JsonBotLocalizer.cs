@@ -181,6 +181,94 @@ public sealed class JsonBotLocalizer : IBotLocalizer
             [LocaleKeys.LanguageSet] = "✅ Мову встановлено на українську.",
             [LocaleKeys.CurrencySet] = "✅ Валюту за замовчуванням встановлено на {0}.",
             [LocaleKeys.InterestSet] = "✅ Типові відсотки: {0}."
+        },
+        ["sur"] = new(StringComparer.OrdinalIgnoreCase)
+        {
+            [LocaleKeys.Welcome] = "👋 Привіт, це Debtors Bot.\nТут можна дивитись, хто тобі винен бабки.",
+            [LocaleKeys.MainMenu] = "Шо робим:",
+            [LocaleKeys.Cancelled] = "✖️ Отмінили.",
+            [LocaleKeys.UnknownCommand] = "❓ Не поняв. Жми меню або /start.",
+            [LocaleKeys.MenuAddDebt] = "➕ Добавить борг",
+            [LocaleKeys.MenuMyDebts] = "📋 Мої долги",
+            [LocaleKeys.MenuRecordPayment] = "💸 Записать оплату",
+            [LocaleKeys.MenuHealth] = "🩺 Состояніє",
+            [LocaleKeys.MenuSettings] = "⚙️ Настройки",
+            [LocaleKeys.AddDebtAskDebtor] = "👤 Хто взяв бабки? Жми існуючого боржника або кинь ім'я / @username.",
+            [LocaleKeys.AddDebtAskAmount] = "💰 Скільки взяли? (типу 500 або 500.50)",
+            [LocaleKeys.TrustHeader] = "По поводу позики: {0}",
+            [LocaleKeys.TrustUnknown] = "❔ Мало історії",
+            [LocaleKeys.TrustWorthIt] = "🟢 Можно давать знову",
+            [LocaleKeys.TrustCaution] = "🟡 Осторожно",
+            [LocaleKeys.TrustNotRecommended] = "🔴 Лучше не давать",
+            [LocaleKeys.TrustReasonNoHistory] = "По цій людині ще нема історії.",
+            [LocaleKeys.TrustReasonHasOverdueOpen] = "Є {0} просрочених відкритих долгів.",
+            [LocaleKeys.TrustReasonHasOpenDebts] = "Ще висить {0} відкритих долг(ів).",
+            [LocaleKeys.TrustReasonLateRepayments] = "Запізнювався по {0} старих долгах (в середньому {1:0} днів).",
+            [LocaleKeys.TrustReasonStrongOnTimeHistory] = "Вчасно віддав {0}/{1} старих долг(ів).",
+            [LocaleKeys.AddDebtAskCurrency] = "💱 Вибери валюту:",
+            [LocaleKeys.AddDebtAskBorrowedOn] = "📅 Коли дав? (yyyy-MM-dd) або жми Сьогодні.",
+            [LocaleKeys.AddDebtAskDueOn] = "⏰ Коли має вернуть? (yyyy-MM-dd)",
+            [LocaleKeys.AddDebtAskInterest] = "📈 Проценти / комісія по цьому долгу:",
+            [LocaleKeys.AddDebtAskNotes] = "📝 Замітка по желанію (або Пропустити):",
+            [LocaleKeys.AddDebtConfirm] = "✅ Підтверждаєм долг?\n👤 Боржник: {0}\n💰 Сумма: {1} {2}\n📅 Дав: {3}\n⏰ Вернуть: {4}\n📈 Проценти: {5}",
+            [LocaleKeys.AddDebtCreated] = "✅ Зберегли: {0} винен {1} {2}.",
+            [LocaleKeys.InvalidAmount] = "⚠️ Давай нормальну плюсову сумму.",
+            [LocaleKeys.InvalidDate] = "⚠️ Давай нормальну дату (yyyy-MM-dd).",
+            [LocaleKeys.NoOpenDebts] = "✨ У тебе нема відкритих долгів.",
+            [LocaleKeys.DebtListItem] = "{4}  {0}: {1} {2}\n    📅 до {3}",
+            [LocaleKeys.HealthOnTrack] = "🟢 Норм",
+            [LocaleKeys.HealthAtRisk] = "🟡 Під риском",
+            [LocaleKeys.HealthOffTrack] = "🔴 Просрочка",
+            [LocaleKeys.HealthSummary] = "🩺 Состояніє портфеля: {0}\n🔴 Просрочка: {1}\n🟡 Під риском: {2}\n🟢 Норм: {3}",
+            [LocaleKeys.HealthAllClear] = "✅ Зараз все ок, нічого не горить.",
+            [LocaleKeys.HealthSectionOffTrack] = "🔴 Просрочка:",
+            [LocaleKeys.HealthSectionAtRisk] = "🟡 Під риском (до 3 днів):",
+            [LocaleKeys.PaymentAskAmount] = "💸 Скільки вернули?",
+            [LocaleKeys.PaymentAskPaidOn] = "📅 Коли вернули? (yyyy-MM-dd) або жми Сьогодні.",
+            [LocaleKeys.PaymentAskMethod] = "💳 Як вернули?",
+            [LocaleKeys.PaymentAskOtherNote] = "📝 Як саме вернули? (коротко)",
+            [LocaleKeys.PaymentMethodCash] = "💵 Наличка",
+            [LocaleKeys.PaymentMethodCard] = "💳 Карта",
+            [LocaleKeys.PaymentMethodOther] = "📎 Другое",
+            [LocaleKeys.PaymentRecorded] = "✅ Записали оплату {0} {1} через {2} ({3}). Остаток: {4} {5}.",
+            [LocaleKeys.PaymentHistoryHeader] = "Оплати:",
+            [LocaleKeys.PaymentHistoryItem] = "• {0} {1} через {2} ({3})",
+            [LocaleKeys.PaymentHistoryItemWithNote] = "• {0} {1} через {2}: {3} ({4})",
+            [LocaleKeys.DebtMarkedPaid] = "✅ Помітили як погашено: {0} (через {1}, {2})",
+            [LocaleKeys.MarkAsPaid] = "✅ Погашено",
+            [LocaleKeys.EditDebt] = "✏️ Редагувать",
+            [LocaleKeys.EditDebtMenu] = "✏️ Редагуєм долг: {0}\n💰 Сумма: {1}\n💳 Остаток: {2} {3}\n📅 Дав: {4}\n⏰ Вернуть: {5}\n📈 Проценти: {6}\n📝 Замітка: {7}\n\nВибери поле:",
+            [LocaleKeys.EditFieldAmount] = "💰 Сумма",
+            [LocaleKeys.EditFieldCurrency] = "💱 Валюта",
+            [LocaleKeys.EditFieldBorrowed] = "📅 Коли дав",
+            [LocaleKeys.EditFieldDue] = "⏰ Коли вернуть",
+            [LocaleKeys.EditFieldInterest] = "📈 Проценти",
+            [LocaleKeys.EditFieldNotes] = "📝 Замітка",
+            [LocaleKeys.EditFieldDebtor] = "👤 Боржник",
+            [LocaleKeys.DebtUpdated] = "✅ Обновили: {0} — остаток {1} {2}, до {3}.",
+            [LocaleKeys.DebtNotEditable] = "🚫 Цей долг не редагується (погашено або нема).",
+            [LocaleKeys.DebtNotFound] = "🔍 Долг не найшли.",
+            [LocaleKeys.SettingsMenu] = "⚙️ Настройки\nМова, валюта по дефолту, проценти.",
+            [LocaleKeys.SettingsUpdated] = "✅ Настройки обновили.",
+            [LocaleKeys.ReminderDueSoon] = "🟡 Напоминалка: {0} винен тобі {1} {2}. Через 3 дні ({3}).",
+            [LocaleKeys.ReminderDueToday] = "🟠 Напоминалка: {0} винен тобі {1} {2}. Сьогодні ({3}).",
+            [LocaleKeys.ReminderOverdue] = "🔴 Просрочка: {0} винен тобі {1} {2}. Мало бути {3}.",
+            [LocaleKeys.UseDefaults] = "⭐ Мої дефолти",
+            [LocaleKeys.Skip] = "⏭️ Пропустити",
+            [LocaleKeys.Confirm] = "✅ Підтвердить",
+            [LocaleKeys.Today] = "📌 Сьогодні",
+            [LocaleKeys.NavBack] = "⬅️ Назад",
+            [LocaleKeys.NavCancel] = "✖️ Отмінить",
+            [LocaleKeys.SteppedBack] = "⬅️ Вернули на попередній шаг.",
+            [LocaleKeys.NothingToStepBack] = "⬅️ Це перший шаг. Жми ✖️ Отмінить, шоб вийти.",
+            [LocaleKeys.InterestNone] = "➖ Без",
+            [LocaleKeys.InterestFixed] = "💵 Фікс комісія",
+            [LocaleKeys.InterestPercent] = "📊 Процент",
+            [LocaleKeys.AskFixedFee] = "💵 Кинь сумму фікс комісії:",
+            [LocaleKeys.AskPercent] = "📊 Кинь процент від сумми (типу 10):",
+            [LocaleKeys.LanguageSet] = "✅ Поставив суржик.",
+            [LocaleKeys.CurrencySet] = "✅ Валюту по дефолту поставили на {0}.",
+            [LocaleKeys.InterestSet] = "✅ Дефолтні проценти: {0}."
         }
     };
 
@@ -189,7 +277,8 @@ public sealed class JsonBotLocalizer : IBotLocalizer
         var lang = Normalize(language);
         if (!Catalog.TryGetValue(lang, out var dict) || !dict.TryGetValue(key, out var template))
         {
-            if (!Catalog["en"].TryGetValue(key, out template))
+            if (!Catalog["uk"].TryGetValue(key, out template)
+                && !Catalog["en"].TryGetValue(key, out template))
             {
                 return key;
             }
@@ -205,6 +294,16 @@ public sealed class JsonBotLocalizer : IBotLocalizer
             return "uk";
         }
 
-        return language.StartsWith("en", StringComparison.OrdinalIgnoreCase) ? "en" : "uk";
+        if (language.StartsWith("en", StringComparison.OrdinalIgnoreCase))
+        {
+            return "en";
+        }
+
+        if (language.StartsWith("sur", StringComparison.OrdinalIgnoreCase))
+        {
+            return "sur";
+        }
+
+        return "uk";
     }
 }

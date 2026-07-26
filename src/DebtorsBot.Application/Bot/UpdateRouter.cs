@@ -538,7 +538,8 @@ public sealed class UpdateRouter
         [
             [
                 new BotButton { Text = "English", CallbackData = CallbackData.SettingsLanguagePrefix + "en" },
-                new BotButton { Text = "Українська", CallbackData = CallbackData.SettingsLanguagePrefix + "uk" }
+                new BotButton { Text = "Українська", CallbackData = CallbackData.SettingsLanguagePrefix + "uk" },
+                new BotButton { Text = "Суржик", CallbackData = CallbackData.SettingsLanguagePrefix + "sur" }
             ],
             [
                 new BotButton { Text = "₴ UAH", CallbackData = CallbackData.SettingsCurrencyPrefix + "UAH" },

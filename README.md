@@ -9,7 +9,7 @@ ASP.NET Core Minimal API Telegram bot for tracking personal debts: who owes you,
 - PostgreSQL + EF Core
 - Redis (conversation wizard state + Hangfire storage)
 - Hangfire (daily reminders)
-- Ukrainian + English UI
+- Ukrainian + English + Surzhyk UI
 
 ## Features
 
