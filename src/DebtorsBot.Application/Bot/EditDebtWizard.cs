@@ -505,21 +505,51 @@ public sealed class EditDebtWizard
 
     public IReadOnlyList<IReadOnlyList<BotButton>> DebtActionKeyboard(DebtSummary summary, string lang)
     {
-        if (summary.Status is DebtStatus.Paid or DebtStatus.Cancelled)
+        if (summary.Status == DebtStatus.Cancelled)
         {
             return [];
         }
 
-        return
-        [
+        var rows = new List<IReadOnlyList<BotButton>>();
+
+        if (summary.Status is DebtStatus.Open or DebtStatus.PartiallyPaid)
+        {
+            rows.Add(
             [
                 new BotButton { Text = _localizer.Get(LocaleKeys.MenuRecordPayment, lang), CallbackData = $"{CallbackData.PayPrefix}{summary.Id}" },
                 new BotButton { Text = _localizer.Get(LocaleKeys.MarkAsPaid, lang), CallbackData = $"{CallbackData.MarkPaidPrefix}{summary.Id}" }
-            ],
+            ]);
+            rows.Add(
             [
                 new BotButton { Text = _localizer.Get(LocaleKeys.EditDebt, lang), CallbackData = $"{CallbackData.EditPrefix}{summary.Id}" }
-            ]
-        ];
+            ]);
+        }
+
+        if (summary.Payments.Count > 0)
+        {
+            rows.Add(
+            [
+                new BotButton
+                {
+                    Text = _localizer.Get(LocaleKeys.FixPayments, lang),
+                    CallbackData = $"{CallbackData.FixPaymentsPrefix}{summary.Id}"
+                }
+            ]);
+        }
+
+        if (summary.Status is DebtStatus.Open or DebtStatus.PartiallyPaid)
+        {
+            rows.Add(
+            [
+                new BotButton
+                {
+                    Text = _localizer.Get(LocaleKeys.CancelDebt, lang),
+                    CallbackData = $"{CallbackData.CancelDebtPrefix}{summary.Id}"
+                }
+            ]);
+        }
+
+        return rows;
     }
 
     private BotReply DatePrompt(string lang, string key) => new()

@@ -18,3 +18,4 @@ This folder captures significant technical decisions for Debtors Bot.
 | [0012](0012-debtor-lending-trust.md) | Debtor lending trust advice | Accepted |
 | [0013](0013-debtor-history-ledger.md) | Per-debtor history ledger (text) | Accepted |
 | [0014](0014-user-timezone-reminder-prefs.md) | User timezone and reminder preferences | Accepted |
+| [0015](0015-cancel-debt-and-payment-corrections.md) | Cancel debt and payment corrections | Accepted |

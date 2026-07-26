@@ -16,6 +16,7 @@ public sealed class UpdateRouter
     private readonly AddDebtWizard _addDebt;
     private readonly PaymentWizard _payment;
     private readonly EditDebtWizard _editDebt;
+    private readonly PaymentCorrectionWizard _paymentCorrection;
     private readonly DebtorHistoryFormatter _history;
 
     public UpdateRouter(
@@ -27,6 +28,7 @@ public sealed class UpdateRouter
         AddDebtWizard addDebt,
         PaymentWizard payment,
         EditDebtWizard editDebt,
+        PaymentCorrectionWizard paymentCorrection,
         DebtorHistoryFormatter history)
     {
         _users = users;
@@ -37,6 +39,7 @@ public sealed class UpdateRouter
         _addDebt = addDebt;
         _payment = payment;
         _editDebt = editDebt;
+        _paymentCorrection = paymentCorrection;
         _history = history;
     }
 
@@ -282,6 +285,82 @@ public sealed class UpdateRouter
             };
         }
 
+        if (data.StartsWith(CallbackData.CancelDebtYesPrefix, StringComparison.Ordinal))
+        {
+            if (!Guid.TryParse(data[CallbackData.CancelDebtYesPrefix.Length..], out var debtId))
+            {
+                return new BotReply { Text = _localizer.Get(LocaleKeys.DebtNotFound, lang) };
+            }
+
+            var cancelled = await _debts.CancelDebtAsync(user.TelegramUserId, debtId, ct);
+            if (cancelled is null)
+            {
+                return new BotReply { Text = _localizer.Get(LocaleKeys.DebtNotEditable, lang) };
+            }
+
+            return new BotReply
+            {
+                Text = _localizer.Get(LocaleKeys.DebtCancelledSuccess, lang, cancelled.DebtorDisplayName),
+                ReplyKeyboard = _ui.MainReplyKeyboard(lang)
+            };
+        }
+
+        if (data.StartsWith(CallbackData.CancelDebtNoPrefix, StringComparison.Ordinal))
+        {
+            if (!Guid.TryParse(data[CallbackData.CancelDebtNoPrefix.Length..], out var debtId))
+            {
+                return new BotReply { Text = _localizer.Get(LocaleKeys.DebtNotFound, lang) };
+            }
+
+            var summary = await _debts.GetDebtAsync(user.TelegramUserId, debtId, ct);
+            if (summary is null)
+            {
+                return new BotReply { Text = _localizer.Get(LocaleKeys.DebtNotFound, lang) };
+            }
+
+            return DebtDetails(summary, lang);
+        }
+
+        if (data.StartsWith(CallbackData.CancelDebtPrefix, StringComparison.Ordinal))
+        {
+            if (!Guid.TryParse(data[CallbackData.CancelDebtPrefix.Length..], out var debtId))
+            {
+                return new BotReply { Text = _localizer.Get(LocaleKeys.DebtNotFound, lang) };
+            }
+
+            var summary = await _debts.GetDebtAsync(user.TelegramUserId, debtId, ct);
+            if (summary is null || summary.Status is DebtStatus.Paid or DebtStatus.Cancelled)
+            {
+                return new BotReply { Text = _localizer.Get(LocaleKeys.DebtNotEditable, lang) };
+            }
+
+            return new BotReply
+            {
+                Text = _localizer.Get(
+                    LocaleKeys.CancelDebtConfirm,
+                    lang,
+                    summary.DebtorDisplayName,
+                    summary.Remaining,
+                    summary.Currency),
+                InlineKeyboard =
+                [
+                    [
+                        new BotButton
+                        {
+                            Text = _localizer.Get(LocaleKeys.CommonYes, lang),
+                            CallbackData = $"{CallbackData.CancelDebtYesPrefix}{summary.Id}"
+                        },
+                        new BotButton
+                        {
+                            Text = _localizer.Get(LocaleKeys.CommonNo, lang),
+                            CallbackData = $"{CallbackData.CancelDebtNoPrefix}{summary.Id}"
+                        }
+                    ]
+                ],
+                ReplyKeyboard = _ui.MainReplyKeyboard(lang)
+            };
+        }
+
         if (data.StartsWith(CallbackData.PayPrefix, StringComparison.Ordinal))
         {
             if (!Guid.TryParse(data[CallbackData.PayPrefix.Length..], out var debtId))
@@ -307,6 +386,15 @@ public sealed class UpdateRouter
         {
             var still = await _state.GetAsync(user.TelegramUserId, ct);
             return still?.Wizard == WizardNames.EditDebt ? _ui.AttachWizardChrome(lang, editReply) : editReply;
+        }
+
+        var fixReply = await _paymentCorrection.TryStartFromCallbackAsync(user, lang, data, ct);
+        if (fixReply is not null)
+        {
+            var stillFix = await _state.GetAsync(user.TelegramUserId, ct);
+            return stillFix?.Wizard == WizardNames.PaymentCorrection
+                ? _ui.AttachWizardChrome(lang, fixReply)
+                : fixReply;
         }
 
         if (data.StartsWith(CallbackData.DebtPrefix, StringComparison.Ordinal))
@@ -351,8 +439,21 @@ public sealed class UpdateRouter
             WizardNames.EditDebt => await ContinueEditGuardedAsync(user, lang, state, update, ct),
             WizardNames.RecordPayment => await ContinuePaymentGuardedAsync(user, lang, state, update, ct),
             WizardNames.MarkPaid => await ContinueMarkPaidGuardedAsync(user, lang, state, update, ct),
+            WizardNames.PaymentCorrection => await ContinuePaymentCorrectionGuardedAsync(user, lang, state, update, ct),
             _ => WelcomeMenu(lang)
         };
+    }
+
+    private async Task<BotReply> ContinuePaymentCorrectionGuardedAsync(
+        Domain.Entities.User user,
+        string lang,
+        ConversationState state,
+        BotUpdate update,
+        CancellationToken ct)
+    {
+        var reply = await _paymentCorrection.ContinueAsync(user, lang, state, update, ct);
+        var still = await _state.GetAsync(user.TelegramUserId, ct);
+        return still?.Wizard == WizardNames.PaymentCorrection ? _ui.AttachWizardChrome(lang, reply) : reply;
     }
 
     private async Task<BotReply> ContinueEditGuardedAsync(
@@ -415,8 +516,20 @@ public sealed class UpdateRouter
             WizardNames.EditDebt => await StepBackEditDebtAsync(user, lang, state, ct),
             WizardNames.RecordPayment => await _payment.StepBackRecordAsync(user, lang, state, ct),
             WizardNames.MarkPaid => await _payment.StepBackMarkPaidAsync(user, lang, state, ct),
+            WizardNames.PaymentCorrection => await StepBackPaymentCorrectionAsync(user, lang, state, ct),
             _ => await ExitWizardAsync(user.TelegramUserId, lang, ct)
         };
+    }
+
+    private async Task<BotReply> StepBackPaymentCorrectionAsync(
+        Domain.Entities.User user,
+        string lang,
+        ConversationState state,
+        CancellationToken ct)
+    {
+        var reply = await _paymentCorrection.StepBackAsync(user, lang, state, ct);
+        var still = await _state.GetAsync(user.TelegramUserId, ct);
+        return still?.Wizard == WizardNames.PaymentCorrection ? _ui.AttachWizardChrome(lang, reply) : reply;
     }
 
     private async Task<BotReply> StepBackEditDebtAsync(
@@ -604,12 +717,14 @@ public sealed class UpdateRouter
         return new BotReply
         {
             Text = text,
-            InlineKeyboard = summary.Status is DebtStatus.Paid or DebtStatus.Cancelled
-                ? null
-                : _editDebt.DebtActionKeyboard(summary, lang),
+            InlineKeyboard = ActionsOrNull(_editDebt.DebtActionKeyboard(summary, lang)),
             ReplyKeyboard = _ui.MainReplyKeyboard(lang)
         };
     }
+
+    private static IReadOnlyList<IReadOnlyList<BotButton>>? ActionsOrNull(
+        IReadOnlyList<IReadOnlyList<BotButton>> actions) =>
+        actions.Count == 0 ? null : actions;
 
     private async Task<BotReply> PortfolioHealthAsync(long ownerId, string lang, CancellationToken ct)
     {

@@ -37,6 +37,14 @@ public static class CallbackData
     public const string SettingsInterestMenu = "set:intmenu";
     public const string SettingsBack = "set:back";
     public const string DateToday = "date:today";
+    public const string CancelDebtPrefix = "cxl:";
+    public const string CancelDebtYesPrefix = "cxl:yes:";
+    public const string CancelDebtNoPrefix = "cxl:no:";
+    public const string FixPaymentsPrefix = "fixpay:";
+    public const string PaymentCorrectionPrefix = "pc:";
+    public const string PaymentCorrectionFieldPrefix = "pcf:";
+    public const string PaymentCorrectionDeleteYes = "pcd:yes";
+    public const string PaymentCorrectionDeleteNo = "pcd:no";
 }
 
 public static class WizardNames
@@ -45,6 +53,7 @@ public static class WizardNames
     public const string EditDebt = "EditDebt";
     public const string RecordPayment = "RecordPayment";
     public const string MarkPaid = "MarkPaid";
+    public const string PaymentCorrection = "PaymentCorrection";
     public const string Settings = "Settings";
 }
 
@@ -65,5 +74,7 @@ public static class WizardSteps
     public const string PaymentPaidOn = "PaymentPaidOn";
     public const string PaymentMethod = "PaymentMethod";
     public const string PaymentOtherNote = "PaymentOtherNote";
+    public const string SelectPayment = "SelectPayment";
+    public const string ConfirmDelete = "ConfirmDelete";
     public const string Menu = "Menu";
 }

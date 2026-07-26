@@ -347,6 +347,112 @@ public sealed class DebtService : IDebtService
         return ToSummary(debt, today);
     }
 
+    public async Task<DebtSummary?> CancelDebtAsync(
+        long ownerTelegramUserId,
+        Guid debtId,
+        CancellationToken ct = default)
+    {
+        var debt = await _db.Debts
+            .Include(d => d.Debtor)
+            .Include(d => d.Payments)
+            .FirstOrDefaultAsync(d => d.Id == debtId && d.OwnerTelegramUserId == ownerTelegramUserId, ct);
+
+        if (debt is null || debt.Status is not (DebtStatus.Open or DebtStatus.PartiallyPaid))
+        {
+            return null;
+        }
+
+        debt.Status = DebtStatus.Cancelled;
+        debt.UpdatedAt = DateTimeOffset.UtcNow;
+        await _db.SaveChangesAsync(ct);
+        var today = await GetOwnerLocalTodayAsync(ownerTelegramUserId, ct);
+        return ToSummary(debt, today);
+    }
+
+    public async Task<DebtSummary?> UpdatePaymentAsync(
+        long ownerTelegramUserId,
+        Guid paymentId,
+        PaymentUpdate update,
+        CancellationToken ct = default)
+    {
+        var payment = await _db.Payments
+            .Include(p => p.Debt)
+            .ThenInclude(d => d.Debtor)
+            .Include(p => p.Debt)
+            .ThenInclude(d => d.Payments)
+            .FirstOrDefaultAsync(p => p.Id == paymentId && p.Debt.OwnerTelegramUserId == ownerTelegramUserId, ct);
+
+        if (payment is null || payment.Debt.Status == DebtStatus.Cancelled)
+        {
+            return null;
+        }
+
+        var debt = payment.Debt;
+        var today = await GetOwnerLocalTodayAsync(ownerTelegramUserId, ct);
+
+        if (update.Amount is { } amount)
+        {
+            if (amount <= 0)
+            {
+                return null;
+            }
+
+            payment.Amount = amount;
+        }
+
+        if (update.PaidOn is { } paidOn)
+        {
+            if (paidOn > today)
+            {
+                return null;
+            }
+
+            payment.PaidAt = ToPaidAt(paidOn, today);
+        }
+
+        if (update.Method is { } method)
+        {
+            payment.Method = method;
+        }
+
+        if (update.UpdateNote)
+        {
+            payment.Note = string.IsNullOrWhiteSpace(update.Note) ? null : update.Note.Trim();
+        }
+
+        debt.Status = DebtBalanceCalculator.ResolveStatus(debt);
+        debt.UpdatedAt = DateTimeOffset.UtcNow;
+        await _db.SaveChangesAsync(ct);
+        return ToSummary(debt, today);
+    }
+
+    public async Task<DebtSummary?> DeletePaymentAsync(
+        long ownerTelegramUserId,
+        Guid paymentId,
+        CancellationToken ct = default)
+    {
+        var payment = await _db.Payments
+            .Include(p => p.Debt)
+            .ThenInclude(d => d.Debtor)
+            .Include(p => p.Debt)
+            .ThenInclude(d => d.Payments)
+            .FirstOrDefaultAsync(p => p.Id == paymentId && p.Debt.OwnerTelegramUserId == ownerTelegramUserId, ct);
+
+        if (payment is null || payment.Debt.Status == DebtStatus.Cancelled)
+        {
+            return null;
+        }
+
+        var debt = payment.Debt;
+        debt.Payments.Remove(payment);
+        _db.Payments.Remove(payment);
+        debt.Status = DebtBalanceCalculator.ResolveStatus(debt);
+        debt.UpdatedAt = DateTimeOffset.UtcNow;
+        await _db.SaveChangesAsync(ct);
+        var today = await GetOwnerLocalTodayAsync(ownerTelegramUserId, ct);
+        return ToSummary(debt, today);
+    }
+
     public async Task<IReadOnlyList<DebtReminderCandidate>> GetReminderCandidatesAsync(
         DateTimeOffset utcNow,
         CancellationToken ct = default)
@@ -488,7 +594,7 @@ public sealed class DebtService : IDebtService
     {
         var payments = debt.Payments
             .OrderBy(p => p.PaidAt)
-            .Select(p => new PaymentLine(p.Amount, p.PaidAt, p.Method, p.Note))
+            .Select(p => new PaymentLine(p.Id, p.Amount, p.PaidAt, p.Method, p.Note))
             .ToList();
 
         return new(

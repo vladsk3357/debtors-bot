@@ -18,7 +18,7 @@ Users need to correct amount, dates, currency, interest/fees, notes, or debtor i
 ## Consequences
 
 - Changing principal/interest can change remaining and even flip status to `Paid` if payments already cover the new total.
-- Paid/cancelled debts stay immutable except through payment history (already recorded).
+- Paid/cancelled debts stay immutable for **term** edits (principal, dates, interest, debtor, notes). Payment lines are corrected via ADR 0015 (edit/delete), not through this wizard.
 
 ## Alternatives considered
 
