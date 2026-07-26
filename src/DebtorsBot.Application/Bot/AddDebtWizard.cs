@@ -353,22 +353,14 @@ public sealed class AddDebtWizard
             }
             default:
                 await _state.ClearAsync(user.TelegramUserId, ct);
-                return new BotReply
-                {
-                    Text = _localizer.Get(LocaleKeys.Welcome, lang) + "\n" + _localizer.Get(LocaleKeys.MainMenu, lang),
-                    ReplyKeyboard = _ui.MainReplyKeyboard(lang)
-                };
+                return _ui.Welcome(lang);
         }
     }
 
     private async Task<BotReply> ExitAsync(long telegramUserId, string lang, CancellationToken ct)
     {
         await _state.ClearAsync(telegramUserId, ct);
-        return new BotReply
-        {
-            Text = _localizer.Get(LocaleKeys.SteppedBack, lang) + "\n" + _localizer.Get(LocaleKeys.MainMenu, lang),
-            ReplyKeyboard = _ui.MainReplyKeyboard(lang)
-        };
+        return _ui.SteppedBackToMenu(lang);
     }
 
     private async Task<BotReply> PromptStepAsync(

@@ -239,7 +239,7 @@ public sealed class PaymentCorrectionWizard
             }
             default:
                 await _state.ClearAsync(user.TelegramUserId, ct);
-                return WelcomeMenu(lang);
+                return _ui.Welcome(lang);
         }
     }
 
@@ -296,11 +296,7 @@ public sealed class PaymentCorrectionWizard
                 return await RestartMenuAsync(user, lang, debtId, state, ct, steppedBack: true);
             default:
                 await _state.ClearAsync(user.TelegramUserId, ct);
-                return new BotReply
-                {
-                    Text = _localizer.Get(LocaleKeys.SteppedBack, lang) + "\n" + _localizer.Get(LocaleKeys.MainMenu, lang),
-                    ReplyKeyboard = _ui.MainReplyKeyboard(lang)
-                };
+                return _ui.SteppedBackToMenu(lang);
         }
     }
 
@@ -494,10 +490,4 @@ public sealed class PaymentCorrectionWizard
 
     private static bool TryParsePaidOn(BotUpdate update, Domain.Entities.User user, out DateOnly paidOn) =>
         BotInput.TryParsePaidOn(update, user, out paidOn);
-
-    private BotReply WelcomeMenu(string lang) => new()
-    {
-        Text = _localizer.Get(LocaleKeys.Welcome, lang) + "\n" + _localizer.Get(LocaleKeys.MainMenu, lang),
-        ReplyKeyboard = _ui.MainReplyKeyboard(lang)
-    };
 }

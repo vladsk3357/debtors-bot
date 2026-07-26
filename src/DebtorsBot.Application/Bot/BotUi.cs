@@ -158,4 +158,28 @@ public sealed class BotUi
         [
             [new BotButton { Text = _localizer.Get(LocaleKeys.Skip, lang), CallbackData = CallbackData.SkipNotes }]
         ]);
+
+    public BotReply Welcome(string lang) => new()
+    {
+        Text = _localizer.Get(LocaleKeys.Welcome, lang) + "\n" + _localizer.Get(LocaleKeys.MainMenu, lang),
+        ReplyKeyboard = MainReplyKeyboard(lang)
+    };
+
+    public BotReply Cancelled(string lang) => new()
+    {
+        Text = _localizer.Get(LocaleKeys.Cancelled, lang) + "\n" + _localizer.Get(LocaleKeys.MainMenu, lang),
+        ReplyKeyboard = MainReplyKeyboard(lang)
+    };
+
+    public BotReply SteppedBackToMenu(string lang) => new()
+    {
+        Text = _localizer.Get(LocaleKeys.SteppedBack, lang) + "\n" + _localizer.Get(LocaleKeys.MainMenu, lang),
+        ReplyKeyboard = MainReplyKeyboard(lang)
+    };
+
+    public BotReply UnknownCommand(string lang) => new()
+    {
+        Text = _localizer.Get(LocaleKeys.UnknownCommand, lang),
+        ReplyKeyboard = MainReplyKeyboard(lang)
+    };
 }

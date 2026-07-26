@@ -18,17 +18,20 @@ public sealed class FindDebtsWizard
     private readonly IConversationStateStore _state;
     private readonly IBotLocalizer _localizer;
     private readonly DebtViews _views;
+    private readonly BotUi _ui;
 
     public FindDebtsWizard(
         IDebtService debts,
         IConversationStateStore state,
         IBotLocalizer localizer,
-        DebtViews views)
+        DebtViews views,
+        BotUi ui)
     {
         _debts = debts;
         _state = state;
         _localizer = localizer;
         _views = views;
+        _ui = ui;
     }
 
     public async Task<BotReply> StartAsync(long telegramUserId, string lang, CancellationToken ct)
@@ -70,10 +73,7 @@ public sealed class FindDebtsWizard
         }
 
         await _state.ClearAsync(user.TelegramUserId, ct);
-        return new BotReply
-        {
-            Text = _localizer.Get(LocaleKeys.SteppedBack, lang) + "\n" + _localizer.Get(LocaleKeys.MainMenu, lang)
-        };
+        return _ui.SteppedBackToMenu(lang);
     }
 
     private async Task<BotReply> HandleHubAsync(

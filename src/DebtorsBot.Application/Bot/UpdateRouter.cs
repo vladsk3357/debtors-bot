@@ -1,13 +1,11 @@
 using DebtorsBot.Application.Abstractions;
 using DebtorsBot.Application.Localization;
-using DebtorsBot.Domain.Enums;
 
 namespace DebtorsBot.Application.Bot;
 
 public sealed class UpdateRouter
 {
     private readonly IUserService _users;
-    private readonly IDebtService _debts;
     private readonly IConversationStateStore _state;
     private readonly IBotLocalizer _localizer;
     private readonly BotUi _ui;
@@ -22,7 +20,6 @@ public sealed class UpdateRouter
 
     public UpdateRouter(
         IUserService users,
-        IDebtService debts,
         IConversationStateStore state,
         IBotLocalizer localizer,
         BotUi ui,
@@ -36,7 +33,6 @@ public sealed class UpdateRouter
         InstallmentPlanWizard installmentPlan)
     {
         _users = users;
-        _debts = debts;
         _state = state;
         _localizer = localizer;
         _ui = ui;
@@ -58,7 +54,7 @@ public sealed class UpdateRouter
         if (ConversationNavigation.IsCancel(update, _localizer, lang))
         {
             await _state.ClearAsync(update.TelegramUserId, ct);
-            return MainMenu(lang);
+            return _ui.Cancelled(lang);
         }
 
         var state = await _state.GetAsync(update.TelegramUserId, ct);
@@ -88,7 +84,7 @@ public sealed class UpdateRouter
             text.StartsWith("/help", StringComparison.OrdinalIgnoreCase) ||
             text.Length == 0)
         {
-            return WelcomeMenu(lang);
+            return _ui.Welcome(lang);
         }
 
         if (MatchesMenu(text, lang, LocaleKeys.MenuAddDebt) || text.Equals("/add", StringComparison.OrdinalIgnoreCase))
@@ -127,11 +123,7 @@ public sealed class UpdateRouter
             return _settings.RootMenu(user, lang);
         }
 
-        return new BotReply
-        {
-            Text = _localizer.Get(LocaleKeys.UnknownCommand, lang),
-            ReplyKeyboard = _ui.MainReplyKeyboard(lang)
-        };
+        return _ui.UnknownCommand(lang);
     }
 
     private async Task<BotReply> HandleCallbackAsync(
@@ -178,80 +170,10 @@ public sealed class UpdateRouter
             return settingsReply;
         }
 
-        if (data.StartsWith(CallbackData.CancelDebtYesPrefix, StringComparison.Ordinal))
+        var cancelReply = await _views.TryHandleCancelCallbackAsync(user.TelegramUserId, lang, data, ct);
+        if (cancelReply is not null)
         {
-            if (!Guid.TryParse(data[CallbackData.CancelDebtYesPrefix.Length..], out var debtId))
-            {
-                return new BotReply { Text = _localizer.Get(LocaleKeys.DebtNotFound, lang) };
-            }
-
-            var cancelled = await _debts.CancelDebtAsync(user.TelegramUserId, debtId, ct);
-            if (cancelled is null)
-            {
-                return new BotReply { Text = _localizer.Get(LocaleKeys.DebtNotEditable, lang) };
-            }
-
-            return new BotReply
-            {
-                Text = _localizer.Get(LocaleKeys.DebtCancelledSuccess, lang, cancelled.DebtorDisplayName),
-                ReplyKeyboard = _ui.MainReplyKeyboard(lang)
-            };
-        }
-
-        if (data.StartsWith(CallbackData.CancelDebtNoPrefix, StringComparison.Ordinal))
-        {
-            if (!Guid.TryParse(data[CallbackData.CancelDebtNoPrefix.Length..], out var debtId))
-            {
-                return new BotReply { Text = _localizer.Get(LocaleKeys.DebtNotFound, lang) };
-            }
-
-            var summary = await _debts.GetDebtAsync(user.TelegramUserId, debtId, ct);
-            if (summary is null)
-            {
-                return new BotReply { Text = _localizer.Get(LocaleKeys.DebtNotFound, lang) };
-            }
-
-            return _views.Details(summary, lang);
-        }
-
-        if (data.StartsWith(CallbackData.CancelDebtPrefix, StringComparison.Ordinal))
-        {
-            if (!Guid.TryParse(data[CallbackData.CancelDebtPrefix.Length..], out var debtId))
-            {
-                return new BotReply { Text = _localizer.Get(LocaleKeys.DebtNotFound, lang) };
-            }
-
-            var summary = await _debts.GetDebtAsync(user.TelegramUserId, debtId, ct);
-            if (summary is null || summary.Status is DebtStatus.Paid or DebtStatus.Cancelled)
-            {
-                return new BotReply { Text = _localizer.Get(LocaleKeys.DebtNotEditable, lang) };
-            }
-
-            return new BotReply
-            {
-                Text = _localizer.Get(
-                    LocaleKeys.CancelDebtConfirm,
-                    lang,
-                    summary.DebtorDisplayName,
-                    summary.Remaining,
-                    summary.Currency),
-                InlineKeyboard =
-                [
-                    [
-                        new BotButton
-                        {
-                            Text = _localizer.Get(LocaleKeys.CommonYes, lang),
-                            CallbackData = $"{CallbackData.CancelDebtYesPrefix}{summary.Id}"
-                        },
-                        new BotButton
-                        {
-                            Text = _localizer.Get(LocaleKeys.CommonNo, lang),
-                            CallbackData = $"{CallbackData.CancelDebtNoPrefix}{summary.Id}"
-                        }
-                    ]
-                ],
-                ReplyKeyboard = _ui.MainReplyKeyboard(lang)
-            };
+            return cancelReply;
         }
 
         if (data.StartsWith(CallbackData.PayPrefix, StringComparison.Ordinal))
@@ -299,13 +221,7 @@ public sealed class UpdateRouter
                 return new BotReply { Text = _localizer.Get(LocaleKeys.DebtNotFound, lang) };
             }
 
-            var summary = await _debts.GetDebtAsync(user.TelegramUserId, debtId, ct);
-            if (summary is null)
-            {
-                return new BotReply { Text = _localizer.Get(LocaleKeys.DebtNotFound, lang) };
-            }
-
-            return _views.Details(summary, lang);
+            return await _views.DetailsOrNotFoundAsync(user.TelegramUserId, debtId, lang, ct);
         }
 
         if (data.StartsWith(CallbackData.HistoryDebtorPrefix, StringComparison.Ordinal))
@@ -318,7 +234,7 @@ public sealed class UpdateRouter
             return await _views.DebtorHistoryAsync(user.TelegramUserId, debtorId, lang, ct);
         }
 
-        return WelcomeMenu(lang);
+        return _ui.Welcome(lang);
     }
 
     private async Task<BotReply> ContinueWizardAsync(
@@ -352,7 +268,7 @@ public sealed class UpdateRouter
             WizardNames.InstallmentPlan => await AttachIfActiveAsync(
                 user.TelegramUserId, lang, WizardNames.InstallmentPlan,
                 await _installmentPlan.ContinueAsync(user, lang, state, update, ct), ct),
-            _ => WelcomeMenu(lang)
+            _ => _ui.Welcome(lang)
         };
     }
 
@@ -367,13 +283,7 @@ public sealed class UpdateRouter
             && Guid.TryParse(update.CallbackData[CallbackData.DebtPrefix.Length..], out var debtId))
         {
             await _state.ClearAsync(user.TelegramUserId, ct);
-            var summary = await _debts.GetDebtAsync(user.TelegramUserId, debtId, ct);
-            if (summary is null)
-            {
-                return new BotReply { Text = _localizer.Get(LocaleKeys.DebtNotFound, lang) };
-            }
-
-            return _views.Details(summary, lang);
+            return await _views.DetailsOrNotFoundAsync(user.TelegramUserId, debtId, lang, ct);
         }
 
         return await AttachIfActiveAsync(
@@ -450,24 +360,8 @@ public sealed class UpdateRouter
     private async Task<BotReply> ExitWizardAsync(long telegramUserId, string lang, CancellationToken ct)
     {
         await _state.ClearAsync(telegramUserId, ct);
-        return new BotReply
-        {
-            Text = _localizer.Get(LocaleKeys.SteppedBack, lang) + "\n" + _localizer.Get(LocaleKeys.MainMenu, lang),
-            ReplyKeyboard = _ui.MainReplyKeyboard(lang)
-        };
+        return _ui.SteppedBackToMenu(lang);
     }
-
-    private BotReply WelcomeMenu(string lang) => new()
-    {
-        Text = _localizer.Get(LocaleKeys.Welcome, lang) + "\n" + _localizer.Get(LocaleKeys.MainMenu, lang),
-        ReplyKeyboard = _ui.MainReplyKeyboard(lang)
-    };
-
-    private BotReply MainMenu(string lang) => new()
-    {
-        Text = _localizer.Get(LocaleKeys.Cancelled, lang) + "\n" + _localizer.Get(LocaleKeys.MainMenu, lang),
-        ReplyKeyboard = _ui.MainReplyKeyboard(lang)
-    };
 
     private bool MatchesMenu(string text, string lang, string key) =>
         text.Equals(_localizer.Get(key, lang), StringComparison.OrdinalIgnoreCase);

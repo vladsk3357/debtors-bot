@@ -109,14 +109,14 @@ public sealed class PaymentWizard
                 if (!Enum.TryParse<PaymentMethod>(state.Data.GetValueOrDefault("Method"), out var method))
                 {
                     await _state.ClearAsync(user.TelegramUserId, ct);
-                    return WelcomeMenu(lang);
+                    return _ui.Welcome(lang);
                 }
 
                 return await FinishRecordPaymentAsync(user, lang, state, method, note, ct);
             }
             default:
                 await _state.ClearAsync(user.TelegramUserId, ct);
-                return WelcomeMenu(lang);
+                return _ui.Welcome(lang);
         }
     }
 
@@ -169,14 +169,14 @@ public sealed class PaymentWizard
                 if (!Enum.TryParse<PaymentMethod>(state.Data.GetValueOrDefault("Method"), out var method))
                 {
                     await _state.ClearAsync(user.TelegramUserId, ct);
-                    return WelcomeMenu(lang);
+                    return _ui.Welcome(lang);
                 }
 
                 return await FinishMarkPaidAsync(user, lang, state, method, note, ct);
             }
             default:
                 await _state.ClearAsync(user.TelegramUserId, ct);
-                return WelcomeMenu(lang);
+                return _ui.Welcome(lang);
         }
     }
 
@@ -356,11 +356,7 @@ public sealed class PaymentWizard
     private async Task<BotReply> ExitAsync(long telegramUserId, string lang, CancellationToken ct)
     {
         await _state.ClearAsync(telegramUserId, ct);
-        return new BotReply
-        {
-            Text = _localizer.Get(LocaleKeys.SteppedBack, lang) + "\n" + _localizer.Get(LocaleKeys.MainMenu, lang),
-            ReplyKeyboard = _ui.MainReplyKeyboard(lang)
-        };
+        return _ui.SteppedBackToMenu(lang);
     }
 
     private BotReply PaidOnPrompt(string lang, bool invalid = false) =>
@@ -381,10 +377,4 @@ public sealed class PaymentWizard
 
     private BotReply PaymentOtherNotePrompt(string lang) =>
         new() { Text = _localizer.Get(LocaleKeys.PaymentAskOtherNote, lang) };
-
-    private BotReply WelcomeMenu(string lang) => new()
-    {
-        Text = _localizer.Get(LocaleKeys.Welcome, lang) + "\n" + _localizer.Get(LocaleKeys.MainMenu, lang),
-        ReplyKeyboard = _ui.MainReplyKeyboard(lang)
-    };
 }

@@ -371,6 +371,93 @@ public sealed class DebtViews
             _ => throw new ArgumentOutOfRangeException(nameof(health), health, null)
         };
 
+    public async Task<BotReply> DetailsOrNotFoundAsync(long ownerId, Guid debtId, string lang, CancellationToken ct)
+    {
+        var summary = await _debts.GetDebtAsync(ownerId, debtId, ct);
+        return summary is null
+            ? new BotReply { Text = _localizer.Get(LocaleKeys.DebtNotFound, lang) }
+            : Details(summary, lang);
+    }
+
+    public async Task<BotReply?> TryHandleCancelCallbackAsync(
+        long ownerId,
+        string lang,
+        string data,
+        CancellationToken ct)
+    {
+        if (data.StartsWith(CallbackData.CancelDebtYesPrefix, StringComparison.Ordinal))
+        {
+            if (!Guid.TryParse(data[CallbackData.CancelDebtYesPrefix.Length..], out var debtId))
+            {
+                return new BotReply { Text = _localizer.Get(LocaleKeys.DebtNotFound, lang) };
+            }
+
+            var cancelled = await _debts.CancelDebtAsync(ownerId, debtId, ct);
+            if (cancelled is null)
+            {
+                return new BotReply { Text = _localizer.Get(LocaleKeys.DebtNotEditable, lang) };
+            }
+
+            return new BotReply
+            {
+                Text = _localizer.Get(LocaleKeys.DebtCancelledSuccess, lang, cancelled.DebtorDisplayName),
+                ReplyKeyboard = _ui.MainReplyKeyboard(lang)
+            };
+        }
+
+        if (data.StartsWith(CallbackData.CancelDebtNoPrefix, StringComparison.Ordinal))
+        {
+            if (!Guid.TryParse(data[CallbackData.CancelDebtNoPrefix.Length..], out var debtId))
+            {
+                return new BotReply { Text = _localizer.Get(LocaleKeys.DebtNotFound, lang) };
+            }
+
+            return await DetailsOrNotFoundAsync(ownerId, debtId, lang, ct);
+        }
+
+        if (data.StartsWith(CallbackData.CancelDebtPrefix, StringComparison.Ordinal))
+        {
+            if (!Guid.TryParse(data[CallbackData.CancelDebtPrefix.Length..], out var debtId))
+            {
+                return new BotReply { Text = _localizer.Get(LocaleKeys.DebtNotFound, lang) };
+            }
+
+            var summary = await _debts.GetDebtAsync(ownerId, debtId, ct);
+            if (summary is null || summary.Status is DebtStatus.Paid or DebtStatus.Cancelled)
+            {
+                return new BotReply { Text = _localizer.Get(LocaleKeys.DebtNotEditable, lang) };
+            }
+
+            return new BotReply
+            {
+                Text = _localizer.Get(
+                    LocaleKeys.CancelDebtConfirm,
+                    lang,
+                    summary.DebtorDisplayName,
+                    summary.Remaining,
+                    summary.Currency),
+                InlineKeyboard =
+                [
+                    [
+                        new BotButton
+                        {
+                            Text = _localizer.Get(LocaleKeys.CommonYes, lang),
+                            CallbackData = $"{CallbackData.CancelDebtYesPrefix}{summary.Id}"
+                        },
+                        new BotButton
+                        {
+                            Text = _localizer.Get(LocaleKeys.CommonNo, lang),
+                            CallbackData = $"{CallbackData.CancelDebtNoPrefix}{summary.Id}"
+                        }
+                    ]
+                ],
+                ReplyKeyboard = _ui.MainReplyKeyboard(lang)
+            };
+        }
+
+        return null;
+    }
+
     private string FormatHealthDebtLine(DebtSummary d, string lang) =>
         _localizer.Get(
             LocaleKeys.DebtListItem,
