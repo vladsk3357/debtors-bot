@@ -42,7 +42,15 @@ public static class LocaleKeys
     public const string HealthSectionOffTrack = "Health.SectionOffTrack";
     public const string HealthSectionAtRisk = "Health.SectionAtRisk";
     public const string PaymentAskAmount = "Payment.AskAmount";
+    public const string PaymentAskMethod = "Payment.AskMethod";
+    public const string PaymentAskOtherNote = "Payment.AskOtherNote";
+    public const string PaymentMethodCash = "Payment.Method.Cash";
+    public const string PaymentMethodCard = "Payment.Method.Card";
+    public const string PaymentMethodOther = "Payment.Method.Other";
     public const string PaymentRecorded = "Payment.Recorded";
+    public const string PaymentHistoryHeader = "Payment.HistoryHeader";
+    public const string PaymentHistoryItem = "Payment.HistoryItem";
+    public const string PaymentHistoryItemWithNote = "Payment.HistoryItemWithNote";
     public const string DebtMarkedPaid = "Debt.MarkedPaid";
     public const string MarkAsPaid = "Debt.MarkAsPaid";
     public const string EditDebt = "Debt.Edit";

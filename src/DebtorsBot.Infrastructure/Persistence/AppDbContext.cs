@@ -71,6 +71,7 @@ public sealed class AppDbContext : DbContext
             e.ToTable("payments");
             e.HasKey(x => x.Id);
             e.Property(x => x.Amount).HasPrecision(18, 2);
+            e.Property(x => x.Method).HasConversion<string>().HasMaxLength(32);
             e.Property(x => x.Note).HasMaxLength(500);
             e.HasOne(x => x.Debt)
                 .WithMany(x => x.Payments)

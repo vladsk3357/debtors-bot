@@ -168,6 +168,7 @@ public sealed class DebtService : IDebtService
         long ownerTelegramUserId,
         Guid debtId,
         decimal amount,
+        PaymentMethod method,
         string? note,
         CancellationToken ct = default)
     {
@@ -185,6 +186,7 @@ public sealed class DebtService : IDebtService
         {
             DebtId = debt.Id,
             Amount = amount,
+            Method = method,
             Note = note
         });
 
@@ -194,7 +196,12 @@ public sealed class DebtService : IDebtService
         return ToSummary(debt);
     }
 
-    public async Task<DebtSummary?> MarkPaidAsync(long ownerTelegramUserId, Guid debtId, CancellationToken ct = default)
+    public async Task<DebtSummary?> MarkPaidAsync(
+        long ownerTelegramUserId,
+        Guid debtId,
+        PaymentMethod method,
+        string? note,
+        CancellationToken ct = default)
     {
         var debt = await _db.Debts
             .Include(d => d.Debtor)
@@ -213,7 +220,8 @@ public sealed class DebtService : IDebtService
             {
                 DebtId = debt.Id,
                 Amount = remaining,
-                Note = "Marked paid"
+                Method = method,
+                Note = string.IsNullOrWhiteSpace(note) ? "Marked paid" : note.Trim()
             });
         }
 
@@ -439,6 +447,11 @@ public sealed class DebtService : IDebtService
     private static DebtSummary ToSummary(Debt debt)
     {
         var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var payments = debt.Payments
+            .OrderBy(p => p.PaidAt)
+            .Select(p => new PaymentLine(p.Amount, p.PaidAt, p.Method, p.Note))
+            .ToList();
+
         return new(
             debt.Id,
             debt.Debtor.DisplayName,
@@ -454,6 +467,7 @@ public sealed class DebtService : IDebtService
             debt.InterestRate,
             debt.FeeAmount,
             debt.Notes,
-            DebtHealthEvaluator.Evaluate(debt, today));
+            DebtHealthEvaluator.Evaluate(debt, today),
+            payments);
     }
 }

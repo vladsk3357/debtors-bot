@@ -200,17 +200,14 @@ public sealed class UpdateRouter
                 return new BotReply { Text = _localizer.Get(LocaleKeys.DebtNotFound, lang) };
             }
 
-            var summary = await _debts.MarkPaidAsync(user.TelegramUserId, debtId, ct);
-            if (summary is null)
+            var state = new ConversationState
             {
-                return new BotReply { Text = _localizer.Get(LocaleKeys.DebtNotFound, lang) };
-            }
-
-            return new BotReply
-            {
-                Text = _localizer.Get(LocaleKeys.DebtMarkedPaid, lang, summary.DebtorDisplayName),
-                ReplyKeyboard = MainReplyKeyboard(lang)
+                Wizard = WizardNames.MarkPaid,
+                Step = WizardSteps.PaymentMethod,
+                Data = { ["DebtId"] = debtId.ToString() }
             };
+            await _state.SetAsync(user.TelegramUserId, state, ct: ct);
+            return AttachWizardChrome(lang, PaymentMethodPrompt(lang));
         }
 
         var editReply = await _editDebt.TryStartFromCallbackAsync(user, lang, data, ct);
@@ -251,6 +248,7 @@ public sealed class UpdateRouter
             WizardNames.AddDebt => await ContinueAddDebtGuardedAsync(user, lang, state, update, ct),
             WizardNames.EditDebt => await ContinueEditGuardedAsync(user, lang, state, update, ct),
             WizardNames.RecordPayment => await ContinuePaymentGuardedAsync(user, lang, state, update, ct),
+            WizardNames.MarkPaid => await ContinueMarkPaidGuardedAsync(user, lang, state, update, ct),
             _ => WelcomeMenu(lang)
         };
     }
@@ -291,6 +289,18 @@ public sealed class UpdateRouter
         return still?.Wizard == WizardNames.RecordPayment ? AttachWizardChrome(lang, reply) : reply;
     }
 
+    private async Task<BotReply> ContinueMarkPaidGuardedAsync(
+        Domain.Entities.User user,
+        string lang,
+        ConversationState state,
+        BotUpdate update,
+        CancellationToken ct)
+    {
+        var reply = await ContinueMarkPaidAsync(user, lang, state, update, ct);
+        var still = await _state.GetAsync(user.TelegramUserId, ct);
+        return still?.Wizard == WizardNames.MarkPaid ? AttachWizardChrome(lang, reply) : reply;
+    }
+
     private BotReply AttachWizardChrome(string lang, BotReply reply)
     {
         var hasBack = reply.InlineKeyboard?
@@ -316,7 +326,8 @@ public sealed class UpdateRouter
         {
             WizardNames.AddDebt => await StepBackAddDebtAsync(user, lang, state, ct),
             WizardNames.EditDebt => await StepBackEditDebtAsync(user, lang, state, ct),
-            WizardNames.RecordPayment => await ExitWizardAsync(user.TelegramUserId, lang, ct),
+            WizardNames.RecordPayment => await StepBackRecordPaymentAsync(user, lang, state, ct),
+            WizardNames.MarkPaid => await StepBackMarkPaidAsync(user, lang, state, ct),
             _ => await ExitWizardAsync(user.TelegramUserId, lang, ct)
         };
     }
@@ -859,24 +870,79 @@ public sealed class UpdateRouter
         BotUpdate update,
         CancellationToken ct)
     {
-        if (state.Step != WizardSteps.PaymentAmount)
+        switch (state.Step)
         {
-            await _state.ClearAsync(user.TelegramUserId, ct);
-            return WelcomeMenu(lang);
-        }
+            case WizardSteps.PaymentAmount:
+            {
+                if (!TryParseAmount(update.Text, out var amount))
+                {
+                    return new BotReply { Text = _localizer.Get(LocaleKeys.InvalidAmount, lang) };
+                }
 
-        if (!TryParseAmount(update.Text, out var amount))
-        {
-            return new BotReply { Text = _localizer.Get(LocaleKeys.InvalidAmount, lang) };
-        }
+                state.Data["Amount"] = amount.ToString(CultureInfo.InvariantCulture);
+                state.Step = WizardSteps.PaymentMethod;
+                await _state.SetAsync(user.TelegramUserId, state, ct: ct);
+                return PaymentMethodPrompt(lang);
+            }
+            case WizardSteps.PaymentMethod:
+            {
+                if (!TryParsePaymentMethod(update, out var method))
+                {
+                    return PaymentMethodPrompt(lang);
+                }
 
-        if (!Guid.TryParse(state.Data["DebtId"], out var debtId))
+                state.Data["Method"] = method.ToString();
+                if (method == PaymentMethod.Other)
+                {
+                    state.Step = WizardSteps.PaymentOtherNote;
+                    await _state.SetAsync(user.TelegramUserId, state, ct: ct);
+                    return PaymentOtherNotePrompt(lang);
+                }
+
+                return await FinishRecordPaymentAsync(user, lang, state, method, null, ct);
+            }
+            case WizardSteps.PaymentOtherNote:
+            {
+                var note = update.Text?.Trim();
+                if (string.IsNullOrWhiteSpace(note))
+                {
+                    return PaymentOtherNotePrompt(lang);
+                }
+
+                if (!Enum.TryParse<PaymentMethod>(state.Data.GetValueOrDefault("Method"), out var method))
+                {
+                    await _state.ClearAsync(user.TelegramUserId, ct);
+                    return WelcomeMenu(lang);
+                }
+
+                return await FinishRecordPaymentAsync(user, lang, state, method, note, ct);
+            }
+            default:
+                await _state.ClearAsync(user.TelegramUserId, ct);
+                return WelcomeMenu(lang);
+        }
+    }
+
+    private async Task<BotReply> FinishRecordPaymentAsync(
+        Domain.Entities.User user,
+        string lang,
+        ConversationState state,
+        PaymentMethod method,
+        string? note,
+        CancellationToken ct)
+    {
+        if (!Guid.TryParse(state.Data["DebtId"], out var debtId)
+            || !decimal.TryParse(
+                state.Data.GetValueOrDefault("Amount"),
+                NumberStyles.Number,
+                CultureInfo.InvariantCulture,
+                out var amount))
         {
             await _state.ClearAsync(user.TelegramUserId, ct);
             return new BotReply { Text = _localizer.Get(LocaleKeys.DebtNotFound, lang) };
         }
 
-        var summary = await _debts.RecordPaymentAsync(user.TelegramUserId, debtId, amount, null, ct);
+        var summary = await _debts.RecordPaymentAsync(user.TelegramUserId, debtId, amount, method, note, ct);
         await _state.ClearAsync(user.TelegramUserId, ct);
         if (summary is null)
         {
@@ -885,9 +951,216 @@ public sealed class UpdateRouter
 
         return new BotReply
         {
-            Text = _localizer.Get(LocaleKeys.PaymentRecorded, lang, amount, summary.Currency, summary.Remaining, summary.Currency),
+            Text = _localizer.Get(
+                LocaleKeys.PaymentRecorded,
+                lang,
+                amount,
+                summary.Currency,
+                FormatPaymentMethod(method, note, lang),
+                summary.Remaining,
+                summary.Currency),
             ReplyKeyboard = MainReplyKeyboard(lang)
         };
+    }
+
+    private async Task<BotReply> ContinueMarkPaidAsync(
+        Domain.Entities.User user,
+        string lang,
+        ConversationState state,
+        BotUpdate update,
+        CancellationToken ct)
+    {
+        switch (state.Step)
+        {
+            case WizardSteps.PaymentMethod:
+            {
+                if (!TryParsePaymentMethod(update, out var method))
+                {
+                    return PaymentMethodPrompt(lang);
+                }
+
+                state.Data["Method"] = method.ToString();
+                if (method == PaymentMethod.Other)
+                {
+                    state.Step = WizardSteps.PaymentOtherNote;
+                    await _state.SetAsync(user.TelegramUserId, state, ct: ct);
+                    return PaymentOtherNotePrompt(lang);
+                }
+
+                return await FinishMarkPaidAsync(user, lang, state, method, null, ct);
+            }
+            case WizardSteps.PaymentOtherNote:
+            {
+                var note = update.Text?.Trim();
+                if (string.IsNullOrWhiteSpace(note))
+                {
+                    return PaymentOtherNotePrompt(lang);
+                }
+
+                if (!Enum.TryParse<PaymentMethod>(state.Data.GetValueOrDefault("Method"), out var method))
+                {
+                    await _state.ClearAsync(user.TelegramUserId, ct);
+                    return WelcomeMenu(lang);
+                }
+
+                return await FinishMarkPaidAsync(user, lang, state, method, note, ct);
+            }
+            default:
+                await _state.ClearAsync(user.TelegramUserId, ct);
+                return WelcomeMenu(lang);
+        }
+    }
+
+    private async Task<BotReply> FinishMarkPaidAsync(
+        Domain.Entities.User user,
+        string lang,
+        ConversationState state,
+        PaymentMethod method,
+        string? note,
+        CancellationToken ct)
+    {
+        if (!Guid.TryParse(state.Data["DebtId"], out var debtId))
+        {
+            await _state.ClearAsync(user.TelegramUserId, ct);
+            return new BotReply { Text = _localizer.Get(LocaleKeys.DebtNotFound, lang) };
+        }
+
+        var summary = await _debts.MarkPaidAsync(user.TelegramUserId, debtId, method, note, ct);
+        await _state.ClearAsync(user.TelegramUserId, ct);
+        if (summary is null)
+        {
+            return new BotReply { Text = _localizer.Get(LocaleKeys.DebtNotFound, lang) };
+        }
+
+        return new BotReply
+        {
+            Text = _localizer.Get(
+                LocaleKeys.DebtMarkedPaid,
+                lang,
+                summary.DebtorDisplayName,
+                FormatPaymentMethod(method, note, lang)),
+            ReplyKeyboard = MainReplyKeyboard(lang)
+        };
+    }
+
+    private async Task<BotReply> StepBackRecordPaymentAsync(
+        Domain.Entities.User user,
+        string lang,
+        ConversationState state,
+        CancellationToken ct)
+    {
+        switch (state.Step)
+        {
+            case WizardSteps.PaymentOtherNote:
+                state.Data.Remove("Method");
+                state.Step = WizardSteps.PaymentMethod;
+                await _state.SetAsync(user.TelegramUserId, state, ct: ct);
+                return AttachWizardChrome(
+                    lang,
+                    new BotReply
+                    {
+                        Text = _localizer.Get(LocaleKeys.SteppedBack, lang) + "\n\n"
+                               + _localizer.Get(LocaleKeys.PaymentAskMethod, lang),
+                        InlineKeyboard = PaymentMethodKeyboard(lang)
+                    });
+            case WizardSteps.PaymentMethod:
+                state.Data.Remove("Amount");
+                state.Data.Remove("Method");
+                state.Step = WizardSteps.PaymentAmount;
+                await _state.SetAsync(user.TelegramUserId, state, ct: ct);
+                return AttachWizardChrome(
+                    lang,
+                    new BotReply
+                    {
+                        Text = _localizer.Get(LocaleKeys.SteppedBack, lang) + "\n\n"
+                               + _localizer.Get(LocaleKeys.PaymentAskAmount, lang)
+                    });
+            default:
+                return await ExitWizardAsync(user.TelegramUserId, lang, ct);
+        }
+    }
+
+    private async Task<BotReply> StepBackMarkPaidAsync(
+        Domain.Entities.User user,
+        string lang,
+        ConversationState state,
+        CancellationToken ct)
+    {
+        if (state.Step != WizardSteps.PaymentOtherNote)
+        {
+            return await ExitWizardAsync(user.TelegramUserId, lang, ct);
+        }
+
+        state.Data.Remove("Method");
+        state.Step = WizardSteps.PaymentMethod;
+        await _state.SetAsync(user.TelegramUserId, state, ct: ct);
+        return AttachWizardChrome(
+            lang,
+            new BotReply
+            {
+                Text = _localizer.Get(LocaleKeys.SteppedBack, lang) + "\n\n"
+                       + _localizer.Get(LocaleKeys.PaymentAskMethod, lang),
+                InlineKeyboard = PaymentMethodKeyboard(lang)
+            });
+    }
+
+    private BotReply PaymentMethodPrompt(string lang) =>
+        new()
+        {
+            Text = _localizer.Get(LocaleKeys.PaymentAskMethod, lang),
+            InlineKeyboard = PaymentMethodKeyboard(lang)
+        };
+
+    private BotReply PaymentOtherNotePrompt(string lang) =>
+        new() { Text = _localizer.Get(LocaleKeys.PaymentAskOtherNote, lang) };
+
+    private IReadOnlyList<IReadOnlyList<BotButton>> PaymentMethodKeyboard(string lang) =>
+    [
+        [
+            new BotButton
+            {
+                Text = _localizer.Get(LocaleKeys.PaymentMethodCash, lang),
+                CallbackData = CallbackData.PaymentMethodPrefix + PaymentMethod.Cash
+            },
+            new BotButton
+            {
+                Text = _localizer.Get(LocaleKeys.PaymentMethodCard, lang),
+                CallbackData = CallbackData.PaymentMethodPrefix + PaymentMethod.Card
+            },
+            new BotButton
+            {
+                Text = _localizer.Get(LocaleKeys.PaymentMethodOther, lang),
+                CallbackData = CallbackData.PaymentMethodPrefix + PaymentMethod.Other
+            }
+        ]
+    ];
+
+    private string PaymentMethodLabel(PaymentMethod method, string lang) =>
+        method switch
+        {
+            PaymentMethod.Cash => _localizer.Get(LocaleKeys.PaymentMethodCash, lang),
+            PaymentMethod.Card => _localizer.Get(LocaleKeys.PaymentMethodCard, lang),
+            PaymentMethod.Other => _localizer.Get(LocaleKeys.PaymentMethodOther, lang),
+            _ => throw new ArgumentOutOfRangeException(nameof(method), method, null)
+        };
+
+    private string FormatPaymentMethod(PaymentMethod method, string? note, string lang)
+    {
+        var label = PaymentMethodLabel(method, lang);
+        return method == PaymentMethod.Other && !string.IsNullOrWhiteSpace(note)
+            ? $"{label}: {note.Trim()}"
+            : label;
+    }
+
+    private static bool TryParsePaymentMethod(BotUpdate update, out PaymentMethod method)
+    {
+        method = default;
+        if (update.CallbackData?.StartsWith(CallbackData.PaymentMethodPrefix, StringComparison.Ordinal) != true)
+        {
+            return false;
+        }
+
+        return Enum.TryParse(update.CallbackData[CallbackData.PaymentMethodPrefix.Length..], true, out method);
     }
 
     private async Task<BotReply> ListDebtsAsync(long ownerId, string lang, bool forPayment, CancellationToken ct)
@@ -939,6 +1212,41 @@ public sealed class UpdateRouter
             summary.Currency,
             summary.DueOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             HealthLabel(summary.TrackHealth, lang));
+
+        if (summary.Payments.Count > 0)
+        {
+            var lines = new List<string>
+            {
+                text,
+                string.Empty,
+                _localizer.Get(LocaleKeys.PaymentHistoryHeader, lang)
+            };
+            lines.AddRange(summary.Payments.Select(p =>
+            {
+                var date = p.PaidAt.UtcDateTime.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+                var method = PaymentMethodLabel(p.Method, lang);
+                if (!string.IsNullOrWhiteSpace(p.Note) && p.Method == PaymentMethod.Other)
+                {
+                    return _localizer.Get(
+                        LocaleKeys.PaymentHistoryItemWithNote,
+                        lang,
+                        p.Amount,
+                        summary.Currency,
+                        method,
+                        p.Note,
+                        date);
+                }
+
+                return _localizer.Get(
+                    LocaleKeys.PaymentHistoryItem,
+                    lang,
+                    p.Amount,
+                    summary.Currency,
+                    method,
+                    date);
+            }));
+            text = string.Join('\n', lines);
+        }
 
         return new BotReply
         {

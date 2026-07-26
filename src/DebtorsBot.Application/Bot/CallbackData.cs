@@ -20,6 +20,7 @@ public static class CallbackData
     public const string NavBack = "nav:back";
     public const string SkipNotes = "skip:notes";
     public const string UseDefaultsInterest = "int:defaults";
+    public const string PaymentMethodPrefix = "paym:";
     public const string SettingsLanguagePrefix = "set:lang:";
     public const string SettingsCurrencyPrefix = "set:cur:";
     public const string SettingsInterestPrefix = "set:int:";
@@ -31,6 +32,7 @@ public static class WizardNames
     public const string AddDebt = "AddDebt";
     public const string EditDebt = "EditDebt";
     public const string RecordPayment = "RecordPayment";
+    public const string MarkPaid = "MarkPaid";
     public const string Settings = "Settings";
 }
 
@@ -48,5 +50,7 @@ public static class WizardSteps
     public const string Confirm = "Confirm";
     public const string SelectDebt = "SelectDebt";
     public const string PaymentAmount = "PaymentAmount";
+    public const string PaymentMethod = "PaymentMethod";
+    public const string PaymentOtherNote = "PaymentOtherNote";
     public const string Menu = "Menu";
 }

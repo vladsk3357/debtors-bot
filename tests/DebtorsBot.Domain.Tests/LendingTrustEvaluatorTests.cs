@@ -138,6 +138,7 @@ public class LendingTrustEvaluatorTests
         debt.Payments.Add(new Payment
         {
             Amount = 100m,
+            Method = PaymentMethod.Cash,
             PaidAt = new DateTimeOffset(paidAt.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero)
         });
         return debt;
