@@ -17,6 +17,7 @@ public sealed class UpdateRouter
     private readonly PaymentWizard _payment;
     private readonly EditDebtWizard _editDebt;
     private readonly PaymentCorrectionWizard _paymentCorrection;
+    private readonly SettingsInterestWizard _settingsInterest;
     private readonly DebtorHistoryFormatter _history;
 
     public UpdateRouter(
@@ -29,6 +30,7 @@ public sealed class UpdateRouter
         PaymentWizard payment,
         EditDebtWizard editDebt,
         PaymentCorrectionWizard paymentCorrection,
+        SettingsInterestWizard settingsInterest,
         DebtorHistoryFormatter history)
     {
         _users = users;
@@ -40,6 +42,7 @@ public sealed class UpdateRouter
         _payment = payment;
         _editDebt = editDebt;
         _paymentCorrection = paymentCorrection;
+        _settingsInterest = settingsInterest;
         _history = history;
     }
 
@@ -172,7 +175,7 @@ public sealed class UpdateRouter
 
         if (data == CallbackData.SettingsInterestMenu)
         {
-            return SettingsInterestMenu(lang);
+            return _settingsInterest.InterestTypeMenu(user, lang);
         }
 
         if (data == CallbackData.SettingsTimezoneMenu)
@@ -214,14 +217,38 @@ public sealed class UpdateRouter
         if (data.StartsWith(CallbackData.SettingsInterestPrefix, StringComparison.Ordinal))
         {
             var code = data[CallbackData.SettingsInterestPrefix.Length..];
-            if (Enum.TryParse<InterestType>(code, true, out var interest))
+            if (!Enum.TryParse<InterestType>(code, true, out var interest))
             {
-                await _users.UpdateSettingsAsync(user.TelegramUserId, u => u.DefaultInterestType = interest, ct);
+                return _settingsInterest.InterestTypeMenu(user, lang);
             }
+
+            if (interest == InterestType.FixedFee)
+            {
+                return await _settingsInterest.BeginFixedFeeAsync(user, lang, ct);
+            }
+
+            if (interest == InterestType.PercentOfPrincipal)
+            {
+                return await _settingsInterest.BeginPercentAsync(user, lang, ct);
+            }
+
+            await _users.UpdateSettingsAsync(
+                user.TelegramUserId,
+                u =>
+                {
+                    u.DefaultInterestType = InterestType.None;
+                    u.DefaultFeeAmount = 0m;
+                    u.DefaultInterestRate = 0m;
+                },
+                ct);
+            user.DefaultInterestType = InterestType.None;
+            user.DefaultFeeAmount = 0m;
+            user.DefaultInterestRate = 0m;
 
             return new BotReply
             {
-                Text = _localizer.Get(LocaleKeys.InterestSet, lang, code),
+                Text = _localizer.Get(LocaleKeys.InterestSet, lang, _settingsInterest.FormatDefaultInterest(user, lang)),
+                InlineKeyboard = _settingsInterest.SettingsRootButtons(lang),
                 ReplyKeyboard = _ui.MainReplyKeyboard(lang)
             };
         }
@@ -440,8 +467,21 @@ public sealed class UpdateRouter
             WizardNames.RecordPayment => await ContinuePaymentGuardedAsync(user, lang, state, update, ct),
             WizardNames.MarkPaid => await ContinueMarkPaidGuardedAsync(user, lang, state, update, ct),
             WizardNames.PaymentCorrection => await ContinuePaymentCorrectionGuardedAsync(user, lang, state, update, ct),
+            WizardNames.Settings => await ContinueSettingsInterestGuardedAsync(user, lang, state, update, ct),
             _ => WelcomeMenu(lang)
         };
+    }
+
+    private async Task<BotReply> ContinueSettingsInterestGuardedAsync(
+        Domain.Entities.User user,
+        string lang,
+        ConversationState state,
+        BotUpdate update,
+        CancellationToken ct)
+    {
+        var reply = await _settingsInterest.ContinueAsync(user, lang, state, update, ct);
+        var still = await _state.GetAsync(user.TelegramUserId, ct);
+        return still?.Wizard == WizardNames.Settings ? _ui.AttachWizardChrome(lang, reply) : reply;
     }
 
     private async Task<BotReply> ContinuePaymentCorrectionGuardedAsync(
@@ -517,6 +557,7 @@ public sealed class UpdateRouter
             WizardNames.RecordPayment => await _payment.StepBackRecordAsync(user, lang, state, ct),
             WizardNames.MarkPaid => await _payment.StepBackMarkPaidAsync(user, lang, state, ct),
             WizardNames.PaymentCorrection => await StepBackPaymentCorrectionAsync(user, lang, state, ct),
+            WizardNames.Settings => await _settingsInterest.StepBackAsync(user, lang, ct),
             _ => await ExitWizardAsync(user.TelegramUserId, lang, ct)
         };
     }
@@ -840,15 +881,9 @@ public sealed class UpdateRouter
             user.ReminderHourLocal,
             user.RemindersMuted
                 ? _localizer.Get(LocaleKeys.SettingsStatusMuted, lang)
-                : _localizer.Get(LocaleKeys.SettingsStatusActive, lang)),
-        InlineKeyboard =
-        [
-            [new BotButton { Text = _localizer.Get(LocaleKeys.SettingsLanguage, lang), CallbackData = CallbackData.SettingsLanguageMenu }],
-            [new BotButton { Text = _localizer.Get(LocaleKeys.SettingsCurrency, lang), CallbackData = CallbackData.SettingsCurrencyMenu }],
-            [new BotButton { Text = _localizer.Get(LocaleKeys.SettingsInterest, lang), CallbackData = CallbackData.SettingsInterestMenu }],
-            [new BotButton { Text = _localizer.Get(LocaleKeys.SettingsTimezone, lang), CallbackData = CallbackData.SettingsTimezoneMenu }],
-            [new BotButton { Text = _localizer.Get(LocaleKeys.SettingsReminders, lang), CallbackData = CallbackData.SettingsRemindersMenu }]
-        ],
+                : _localizer.Get(LocaleKeys.SettingsStatusActive, lang),
+            _settingsInterest.FormatDefaultInterest(user, lang)),
+        InlineKeyboard = _settingsInterest.SettingsRootButtons(lang),
         ReplyKeyboard = _ui.MainReplyKeyboard(lang)
     };
 
@@ -876,21 +911,6 @@ public sealed class UpdateRouter
                 new BotButton { Text = "₴ UAH", CallbackData = CallbackData.SettingsCurrencyPrefix + "UAH" },
                 new BotButton { Text = "€ EUR", CallbackData = CallbackData.SettingsCurrencyPrefix + "EUR" },
                 new BotButton { Text = "$ USD", CallbackData = CallbackData.SettingsCurrencyPrefix + "USD" }
-            ],
-            [new BotButton { Text = _localizer.Get(LocaleKeys.SettingsBack, lang), CallbackData = CallbackData.SettingsBack }]
-        ],
-        ReplyKeyboard = _ui.MainReplyKeyboard(lang)
-    };
-
-    private BotReply SettingsInterestMenu(string lang) => new()
-    {
-        Text = _localizer.Get(LocaleKeys.SettingsInterest, lang),
-        InlineKeyboard =
-        [
-            [
-                new BotButton { Text = _localizer.Get(LocaleKeys.InterestNone, lang), CallbackData = CallbackData.SettingsInterestPrefix + InterestType.None },
-                new BotButton { Text = _localizer.Get(LocaleKeys.InterestFixed, lang), CallbackData = CallbackData.SettingsInterestPrefix + InterestType.FixedFee },
-                new BotButton { Text = _localizer.Get(LocaleKeys.InterestPercent, lang), CallbackData = CallbackData.SettingsInterestPrefix + InterestType.PercentOfPrincipal }
             ],
             [new BotButton { Text = _localizer.Get(LocaleKeys.SettingsBack, lang), CallbackData = CallbackData.SettingsBack }]
         ],

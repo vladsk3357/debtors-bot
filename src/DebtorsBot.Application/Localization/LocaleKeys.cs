@@ -106,6 +106,9 @@ public static class LocaleKeys
     public const string SettingsReminders = "Settings.Reminders";
     public const string SettingsTimezoneMenu = "Settings.TimezoneMenu";
     public const string SettingsRemindersMenu = "Settings.RemindersMenu";
+    public const string SettingsInterestMenu = "Settings.InterestMenu";
+    public const string SettingsInterestSummaryFixed = "Settings.InterestSummary.Fixed";
+    public const string SettingsInterestSummaryPercent = "Settings.InterestSummary.Percent";
     public const string SettingsTimezoneSet = "Settings.TimezoneSet";
     public const string SettingsReminderHourSet = "Settings.ReminderHourSet";
     public const string SettingsRemindersMuted = "Settings.RemindersMuted";
