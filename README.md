@@ -108,6 +108,7 @@ Agent guidance: [AGENTS.md](AGENTS.md), Cursor rules in `.cursor/rules/`, skills
 - `/add` — add debt
 - `/debts` — list open debts
 - `/pay` — record payment
+- `/history` — per-debtor ledger (open + closed debts)
 - `/health` or `/status` — portfolio on track / at risk / off track
 - `/settings` — language, default currency, default interest
 - `/cancel` — abort current wizard

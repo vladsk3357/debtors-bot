@@ -5,12 +5,14 @@ public static class CallbackData
     public const string MenuAdd = "menu:add";
     public const string MenuList = "menu:list";
     public const string MenuPay = "menu:pay";
+    public const string MenuHistory = "menu:history";
     public const string MenuHealth = "menu:health";
     public const string MenuSettings = "menu:settings";
     public const string CurrencyPrefix = "cur:";
     public const string InterestPrefix = "int:";
     public const string DebtPrefix = "debt:";
     public const string DebtorPrefix = "debtor:";
+    public const string HistoryDebtorPrefix = "hist:";
     public const string PayPrefix = "pay:";
     public const string MarkPaidPrefix = "paid:";
     public const string EditPrefix = "edit:";

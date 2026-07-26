@@ -27,6 +27,10 @@ public interface IDebtService
         CancellationToken ct = default);
 
     Task<IReadOnlyList<DebtSummary>> ListOpenDebtsAsync(long ownerTelegramUserId, CancellationToken ct = default);
+    Task<IReadOnlyList<DebtSummary>> ListDebtsForDebtorAsync(
+        long ownerTelegramUserId,
+        Guid debtorId,
+        CancellationToken ct = default);
     Task<IReadOnlyList<DebtorListItem>> ListDebtorsAsync(long ownerTelegramUserId, CancellationToken ct = default);
     Task<DebtorListItem?> GetDebtorAsync(long ownerTelegramUserId, Guid debtorId, CancellationToken ct = default);
     Task<DebtSummary?> GetDebtAsync(long ownerTelegramUserId, Guid debtId, CancellationToken ct = default);

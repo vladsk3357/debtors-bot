@@ -16,3 +16,4 @@ This folder captures significant technical decisions for Debtors Bot.
 | [0010](0010-edit-open-debts.md) | Edit open debts field-by-field | Accepted |
 | [0011](0011-portfolio-track-health.md) | Portfolio track health (on track / at risk / off track) | Accepted |
 | [0012](0012-debtor-lending-trust.md) | Debtor lending trust advice | Accepted |
+| [0013](0013-debtor-history-ledger.md) | Per-debtor history ledger (text) | Accepted |

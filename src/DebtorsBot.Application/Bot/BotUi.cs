@@ -15,16 +15,16 @@ public sealed class BotUi
     public IReadOnlyList<IReadOnlyList<string>> MainReplyKeyboard(string lang) =>
     [
         [_localizer.Get(LocaleKeys.MenuAddDebt, lang), _localizer.Get(LocaleKeys.MenuMyDebts, lang)],
-        [_localizer.Get(LocaleKeys.MenuRecordPayment, lang), _localizer.Get(LocaleKeys.MenuHealth, lang)],
-        [_localizer.Get(LocaleKeys.MenuSettings, lang)]
+        [_localizer.Get(LocaleKeys.MenuRecordPayment, lang), _localizer.Get(LocaleKeys.MenuHistory, lang)],
+        [_localizer.Get(LocaleKeys.MenuHealth, lang), _localizer.Get(LocaleKeys.MenuSettings, lang)]
     ];
 
     public IReadOnlyList<IReadOnlyList<string>> WizardReplyKeyboard(string lang) =>
     [
         [_localizer.Get(LocaleKeys.NavBack, lang), _localizer.Get(LocaleKeys.NavCancel, lang)],
         [_localizer.Get(LocaleKeys.MenuAddDebt, lang), _localizer.Get(LocaleKeys.MenuMyDebts, lang)],
-        [_localizer.Get(LocaleKeys.MenuRecordPayment, lang), _localizer.Get(LocaleKeys.MenuHealth, lang)],
-        [_localizer.Get(LocaleKeys.MenuSettings, lang)]
+        [_localizer.Get(LocaleKeys.MenuRecordPayment, lang), _localizer.Get(LocaleKeys.MenuHistory, lang)],
+        [_localizer.Get(LocaleKeys.MenuHealth, lang), _localizer.Get(LocaleKeys.MenuSettings, lang)]
     ];
 
     public IReadOnlyList<IReadOnlyList<BotButton>> CurrencyKeyboard() =>

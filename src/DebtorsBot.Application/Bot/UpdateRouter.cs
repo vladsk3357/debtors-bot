@@ -16,6 +16,7 @@ public sealed class UpdateRouter
     private readonly AddDebtWizard _addDebt;
     private readonly PaymentWizard _payment;
     private readonly EditDebtWizard _editDebt;
+    private readonly DebtorHistoryFormatter _history;
 
     public UpdateRouter(
         IUserService users,
@@ -25,7 +26,8 @@ public sealed class UpdateRouter
         BotUi ui,
         AddDebtWizard addDebt,
         PaymentWizard payment,
-        EditDebtWizard editDebt)
+        EditDebtWizard editDebt,
+        DebtorHistoryFormatter history)
     {
         _users = users;
         _debts = debts;
@@ -35,6 +37,7 @@ public sealed class UpdateRouter
         _addDebt = addDebt;
         _payment = payment;
         _editDebt = editDebt;
+        _history = history;
     }
 
     public async Task<BotReply> HandleAsync(BotUpdate update, CancellationToken ct = default)
@@ -93,6 +96,11 @@ public sealed class UpdateRouter
             return await ListDebtsAsync(user.TelegramUserId, lang, forPayment: true, ct);
         }
 
+        if (MatchesMenu(text, lang, LocaleKeys.MenuHistory) || text.Equals("/history", StringComparison.OrdinalIgnoreCase))
+        {
+            return await ListHistoryDebtorsAsync(user.TelegramUserId, lang, ct);
+        }
+
         if (MatchesMenu(text, lang, LocaleKeys.MenuHealth) || text.Equals("/health", StringComparison.OrdinalIgnoreCase) ||
             text.Equals("/status", StringComparison.OrdinalIgnoreCase))
         {
@@ -132,6 +140,11 @@ public sealed class UpdateRouter
         if (data == CallbackData.MenuPay)
         {
             return await ListDebtsAsync(user.TelegramUserId, lang, forPayment: true, ct);
+        }
+
+        if (data == CallbackData.MenuHistory)
+        {
+            return await ListHistoryDebtorsAsync(user.TelegramUserId, lang, ct);
         }
 
         if (data == CallbackData.MenuHealth)
@@ -226,6 +239,16 @@ public sealed class UpdateRouter
             }
 
             return DebtDetails(summary, lang);
+        }
+
+        if (data.StartsWith(CallbackData.HistoryDebtorPrefix, StringComparison.Ordinal))
+        {
+            if (!Guid.TryParse(data[CallbackData.HistoryDebtorPrefix.Length..], out var debtorId))
+            {
+                return new BotReply { Text = _localizer.Get(LocaleKeys.DebtNotFound, lang) };
+            }
+
+            return await DebtorHistoryAsync(user.TelegramUserId, debtorId, lang, ct);
         }
 
         return WelcomeMenu(lang);
@@ -372,6 +395,82 @@ public sealed class UpdateRouter
         };
     }
 
+    private async Task<BotReply> ListHistoryDebtorsAsync(long ownerId, string lang, CancellationToken ct)
+    {
+        var debtors = await _debts.ListDebtorsAsync(ownerId, ct);
+        if (debtors.Count == 0)
+        {
+            return new BotReply
+            {
+                Text = _localizer.Get(LocaleKeys.HistoryNoDebtors, lang),
+                ReplyKeyboard = _ui.MainReplyKeyboard(lang)
+            };
+        }
+
+        var buttons = debtors.Select(d =>
+        {
+            var label = string.IsNullOrWhiteSpace(d.TelegramUsername)
+                ? d.DisplayName
+                : $"{d.DisplayName} (@{d.TelegramUsername})";
+            return new[]
+            {
+                new BotButton
+                {
+                    Text = label,
+                    CallbackData = $"{CallbackData.HistoryDebtorPrefix}{d.Id}"
+                }
+            };
+        }).ToList();
+
+        return new BotReply
+        {
+            Text = _localizer.Get(LocaleKeys.HistoryAskDebtor, lang),
+            InlineKeyboard = buttons,
+            ReplyKeyboard = _ui.MainReplyKeyboard(lang)
+        };
+    }
+
+    private async Task<BotReply> DebtorHistoryAsync(long ownerId, Guid debtorId, string lang, CancellationToken ct)
+    {
+        var debtor = await _debts.GetDebtorAsync(ownerId, debtorId, ct);
+        if (debtor is null)
+        {
+            return new BotReply
+            {
+                Text = _localizer.Get(LocaleKeys.DebtNotFound, lang),
+                ReplyKeyboard = _ui.MainReplyKeyboard(lang)
+            };
+        }
+
+        var debts = await _debts.ListDebtsForDebtorAsync(ownerId, debtorId, ct);
+        var text = _history.FormatLedger(debtor, debts, lang);
+        var buttons = debts.Select(d => new[]
+        {
+            new BotButton
+            {
+                Text = $"{StatusEmoji(d.Status)} {d.Remaining} {d.Currency} · {d.BorrowedOn:yyyy-MM-dd}",
+                CallbackData = $"{CallbackData.DebtPrefix}{d.Id}"
+            }
+        }).ToList();
+
+        return new BotReply
+        {
+            Text = text,
+            InlineKeyboard = buttons.Count == 0 ? null : buttons,
+            ReplyKeyboard = _ui.MainReplyKeyboard(lang)
+        };
+    }
+
+    private static string StatusEmoji(DebtStatus status) =>
+        status switch
+        {
+            DebtStatus.Open => "🟢",
+            DebtStatus.PartiallyPaid => "🟡",
+            DebtStatus.Paid => "✅",
+            DebtStatus.Cancelled => "✖️",
+            _ => throw new ArgumentOutOfRangeException(nameof(status), status, null)
+        };
+
     private BotReply DebtDetails(DebtSummary summary, string lang)
     {
         var text = _localizer.Get(
@@ -421,7 +520,9 @@ public sealed class UpdateRouter
         return new BotReply
         {
             Text = text,
-            InlineKeyboard = _editDebt.DebtActionKeyboard(summary, lang),
+            InlineKeyboard = summary.Status is DebtStatus.Paid or DebtStatus.Cancelled
+                ? null
+                : _editDebt.DebtActionKeyboard(summary, lang),
             ReplyKeyboard = _ui.MainReplyKeyboard(lang)
         };
     }
