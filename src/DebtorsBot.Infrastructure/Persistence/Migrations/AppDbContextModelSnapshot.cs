@@ -129,6 +129,11 @@ namespace DebtorsBot.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("DebtId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Method")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
                     b.Property<string>("Note")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");

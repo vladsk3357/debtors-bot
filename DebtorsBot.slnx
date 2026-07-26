@@ -6,6 +6,7 @@
     <Project Path="src/DebtorsBot.Infrastructure/DebtorsBot.Infrastructure.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/DebtorsBot.Application.Tests/DebtorsBot.Application.Tests.csproj" />
     <Project Path="tests/DebtorsBot.Domain.Tests/DebtorsBot.Domain.Tests.csproj" />
   </Folder>
 </Solution>
