@@ -69,6 +69,9 @@ namespace DebtorsBot.Infrastructure.Persistence.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
+                    b.Property<DateOnly?>("PromisedOn")
+                        .HasColumnType("date");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(32)
@@ -86,6 +89,35 @@ namespace DebtorsBot.Infrastructure.Persistence.Migrations
                     b.HasIndex("OwnerTelegramUserId", "Status");
 
                     b.ToTable("debts", (string)null);
+                });
+
+            modelBuilder.Entity("DebtorsBot.Domain.Entities.DebtInstallment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<Guid>("DebtId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("DueOn")
+                        .HasColumnType("date");
+
+                    b.Property<int>("Sequence")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DebtId", "DueOn");
+
+                    b.HasIndex("DebtId", "Sequence")
+                        .IsUnique();
+
+                    b.ToTable("debt_installments", (string)null);
                 });
 
             modelBuilder.Entity("DebtorsBot.Domain.Entities.Debtor", b =>
@@ -209,6 +241,16 @@ namespace DebtorsBot.Infrastructure.Persistence.Migrations
                         .HasMaxLength(8)
                         .HasColumnType("character varying(8)");
 
+                    b.Property<int>("ReminderHourLocal")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(9);
+
+                    b.Property<bool>("RemindersMuted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(false);
+
                     b.Property<string>("TimeZone")
                         .IsRequired()
                         .HasMaxLength(64)
@@ -236,6 +278,17 @@ namespace DebtorsBot.Infrastructure.Persistence.Migrations
                     b.Navigation("Debtor");
 
                     b.Navigation("Owner");
+                });
+
+            modelBuilder.Entity("DebtorsBot.Domain.Entities.DebtInstallment", b =>
+                {
+                    b.HasOne("DebtorsBot.Domain.Entities.Debt", "Debt")
+                        .WithMany("Installments")
+                        .HasForeignKey("DebtId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Debt");
                 });
 
             modelBuilder.Entity("DebtorsBot.Domain.Entities.Debtor", b =>
@@ -273,6 +326,8 @@ namespace DebtorsBot.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("DebtorsBot.Domain.Entities.Debt", b =>
                 {
+                    b.Navigation("Installments");
+
                     b.Navigation("Payments");
 
                     b.Navigation("ReminderLogs");
