@@ -116,7 +116,7 @@ public sealed class SettingsInterestWizard
         return new BotReply
         {
             Text = _localizer.Get(LocaleKeys.InterestSet, lang, FormatDefaultInterest(user, lang)),
-            InlineKeyboard = SettingsRootButtons(lang),
+            InlineKeyboard = SettingsKeyboards.Root(_localizer, lang),
             ReplyKeyboard = _ui.MainReplyKeyboard(lang)
         };
     }
@@ -171,15 +171,6 @@ public sealed class SettingsInterestWizard
             _ => throw new ArgumentOutOfRangeException(nameof(user), user.DefaultInterestType, null)
         };
     }
-
-    public IReadOnlyList<IReadOnlyList<BotButton>> SettingsRootButtons(string lang) =>
-    [
-        [new BotButton { Text = _localizer.Get(LocaleKeys.SettingsLanguage, lang), CallbackData = CallbackData.SettingsLanguageMenu }],
-        [new BotButton { Text = _localizer.Get(LocaleKeys.SettingsCurrency, lang), CallbackData = CallbackData.SettingsCurrencyMenu }],
-        [new BotButton { Text = _localizer.Get(LocaleKeys.SettingsInterest, lang), CallbackData = CallbackData.SettingsInterestMenu }],
-        [new BotButton { Text = _localizer.Get(LocaleKeys.SettingsTimezone, lang), CallbackData = CallbackData.SettingsTimezoneMenu }],
-        [new BotButton { Text = _localizer.Get(LocaleKeys.SettingsReminders, lang), CallbackData = CallbackData.SettingsRemindersMenu }]
-    ];
 
     private static string FormatAmount(decimal value) =>
         value.ToString("0.####", CultureInfo.InvariantCulture);

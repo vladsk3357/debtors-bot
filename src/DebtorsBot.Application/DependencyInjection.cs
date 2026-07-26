@@ -9,6 +9,7 @@ public static class DependencyInjection
     {
         services.AddScoped<BotUi>();
         services.AddScoped<DebtViews>();
+        services.AddScoped<SettingsUi>();
         services.AddScoped<UpdateRouter>();
         services.AddScoped<AddDebtWizard>();
         services.AddScoped<PaymentWizard>();
