@@ -17,15 +17,18 @@ public sealed class FindDebtsWizard
     private readonly IDebtService _debts;
     private readonly IConversationStateStore _state;
     private readonly IBotLocalizer _localizer;
+    private readonly DebtViews _views;
 
     public FindDebtsWizard(
         IDebtService debts,
         IConversationStateStore state,
-        IBotLocalizer localizer)
+        IBotLocalizer localizer,
+        DebtViews views)
     {
         _debts = debts;
         _state = state;
         _localizer = localizer;
+        _views = views;
     }
 
     public async Task<BotReply> StartAsync(long telegramUserId, string lang, CancellationToken ct)
@@ -376,7 +379,7 @@ public sealed class FindDebtsWizard
                 d.Remaining,
                 d.Currency,
                 d.EffectiveDueOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                HealthLabel(d.TrackHealth, lang)));
+                _views.HealthLabel(d.TrackHealth, lang)));
 
         var header = _localizer.Get(LocaleKeys.FindResultsHeader, lang, debts.Count);
         if (debts.Count > shown.Count)
@@ -388,7 +391,7 @@ public sealed class FindDebtsWizard
         {
             new BotButton
             {
-                Text = $"{HealthEmoji(d.TrackHealth)} {d.DebtorDisplayName}: {d.Remaining} {d.Currency}",
+                Text = $"{DebtViews.HealthEmoji(d.TrackHealth)} {d.DebtorDisplayName}: {d.Remaining} {d.Currency}",
                 CallbackData = CallbackData.DebtPrefix + d.Id
             }
         }).ToList();
@@ -470,7 +473,7 @@ public sealed class FindDebtsWizard
             lang,
             StatusLabel(filter.Status, lang),
             filter.Currency?.ToString() ?? _localizer.Get(LocaleKeys.FindAny, lang),
-            filter.Health is { } health ? HealthLabel(health, lang) : _localizer.Get(LocaleKeys.FindAny, lang),
+            filter.Health is { } health ? _views.HealthLabel(health, lang) : _localizer.Get(LocaleKeys.FindAny, lang),
             debtorLabel,
             filter.DueFrom?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)
                 ?? _localizer.Get(LocaleKeys.FindAny, lang),
@@ -712,23 +715,5 @@ public sealed class FindDebtsWizard
             DebtStatusScope.Paid => _localizer.Get(LocaleKeys.FindStatusPaid, lang),
             DebtStatusScope.Cancelled => _localizer.Get(LocaleKeys.FindStatusCancelled, lang),
             _ => throw new ArgumentOutOfRangeException(nameof(scope), scope, null)
-        };
-
-    private string HealthLabel(DebtTrackHealth health, string lang) =>
-        health switch
-        {
-            DebtTrackHealth.OnTrack => _localizer.Get(LocaleKeys.HealthOnTrack, lang),
-            DebtTrackHealth.AtRisk => _localizer.Get(LocaleKeys.HealthAtRisk, lang),
-            DebtTrackHealth.OffTrack => _localizer.Get(LocaleKeys.HealthOffTrack, lang),
-            _ => throw new ArgumentOutOfRangeException(nameof(health), health, null)
-        };
-
-    private static string HealthEmoji(DebtTrackHealth health) =>
-        health switch
-        {
-            DebtTrackHealth.OnTrack => "🟢",
-            DebtTrackHealth.AtRisk => "🟡",
-            DebtTrackHealth.OffTrack => "🔴",
-            _ => throw new ArgumentOutOfRangeException(nameof(health), health, null)
         };
 }

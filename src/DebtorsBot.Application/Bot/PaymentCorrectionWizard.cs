@@ -11,20 +11,20 @@ public sealed class PaymentCorrectionWizard
     private readonly IConversationStateStore _state;
     private readonly IBotLocalizer _localizer;
     private readonly BotUi _ui;
-    private readonly EditDebtWizard _editDebt;
+    private readonly DebtViews _views;
 
     public PaymentCorrectionWizard(
         IDebtService debts,
         IConversationStateStore state,
         IBotLocalizer localizer,
         BotUi ui,
-        EditDebtWizard editDebt)
+        DebtViews views)
     {
         _debts = debts;
         _state = state;
         _localizer = localizer;
         _ui = ui;
-        _editDebt = editDebt;
+        _views = views;
     }
 
     public async Task<BotReply?> TryStartFromCallbackAsync(
@@ -272,7 +272,7 @@ public sealed class PaymentCorrectionWizard
                 return new BotReply
                 {
                     Text = _localizer.Get(LocaleKeys.SteppedBack, lang),
-                    InlineKeyboard = _editDebt.DebtActionKeyboard(summary, lang),
+                    InlineKeyboard = _views.ActionKeyboard(summary, lang),
                     ReplyKeyboard = _ui.MainReplyKeyboard(lang)
                 };
             case WizardSteps.Menu:
@@ -396,7 +396,7 @@ public sealed class PaymentCorrectionWizard
         return new BotReply
         {
             Text = _localizer.Get(successKey, lang, summary.Remaining, summary.Currency),
-            InlineKeyboard = _editDebt.DebtActionKeyboard(summary, lang),
+            InlineKeyboard = _views.ActionKeyboard(summary, lang),
             ReplyKeyboard = _ui.MainReplyKeyboard(lang)
         };
     }
@@ -492,22 +492,8 @@ public sealed class PaymentCorrectionWizard
         };
     }
 
-    private static bool TryParsePaidOn(BotUpdate update, Domain.Entities.User user, out DateOnly paidOn)
-    {
-        var today = UserDate.Today(user);
-        if (!BotInput.TryParseDate(update, today, out paidOn))
-        {
-            return false;
-        }
-
-        if (paidOn > today)
-        {
-            paidOn = default;
-            return false;
-        }
-
-        return true;
-    }
+    private static bool TryParsePaidOn(BotUpdate update, Domain.Entities.User user, out DateOnly paidOn) =>
+        BotInput.TryParsePaidOn(update, user, out paidOn);
 
     private BotReply WelcomeMenu(string lang) => new()
     {

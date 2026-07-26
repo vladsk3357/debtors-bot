@@ -12,19 +12,22 @@ public sealed class EditDebtWizard
     private readonly IConversationStateStore _state;
     private readonly IBotLocalizer _localizer;
     private readonly BotUi _ui;
+    private readonly DebtViews _views;
 
     public EditDebtWizard(
         IDebtService debts,
         IUserService users,
         IConversationStateStore state,
         IBotLocalizer localizer,
-        BotUi ui)
+        BotUi ui,
+        DebtViews views)
     {
         _debts = debts;
         _users = users;
         _state = state;
         _localizer = localizer;
         _ui = ui;
+        _views = views;
     }
 
     public async Task<BotReply?> TryStartFromCallbackAsync(
@@ -84,25 +87,12 @@ public sealed class EditDebtWizard
                 };
             }
 
+            var details = _views.Details(summary, lang);
             return new BotReply
             {
-                Text = _localizer.Get(LocaleKeys.SteppedBack, lang) + "\n" +
-                       _localizer.Get(
-                           LocaleKeys.DebtListItem,
-                           lang,
-                           summary.DebtorDisplayName,
-                           summary.Remaining,
-                           summary.Currency,
-                           summary.EffectiveDueOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                           summary.TrackHealth switch
-                           {
-                               DebtTrackHealth.OnTrack => _localizer.Get(LocaleKeys.HealthOnTrack, lang),
-                               DebtTrackHealth.AtRisk => _localizer.Get(LocaleKeys.HealthAtRisk, lang),
-                               DebtTrackHealth.OffTrack => _localizer.Get(LocaleKeys.HealthOffTrack, lang),
-                               _ => throw new ArgumentOutOfRangeException(nameof(summary.TrackHealth), summary.TrackHealth, null)
-                           }),
-                InlineKeyboard = DebtActionKeyboard(summary, lang),
-                ReplyKeyboard = _ui.MainReplyKeyboard(lang)
+                Text = _localizer.Get(LocaleKeys.SteppedBack, lang) + "\n" + details.Text,
+                InlineKeyboard = details.InlineKeyboard,
+                ReplyKeyboard = details.ReplyKeyboard
             };
         }
 
@@ -256,7 +246,7 @@ public sealed class EditDebtWizard
             return new BotReply
             {
                 Text = _localizer.Get(LocaleKeys.DebtPromisedCleared, lang),
-                InlineKeyboard = DebtActionKeyboard(cleared, lang),
+                InlineKeyboard = _views.ActionKeyboard(cleared, lang),
                 ReplyKeyboard = _ui.MainReplyKeyboard(lang)
             };
         }
@@ -279,7 +269,7 @@ public sealed class EditDebtWizard
                 LocaleKeys.DebtPromisedSet,
                 lang,
                 date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
-            InlineKeyboard = DebtActionKeyboard(summary, lang),
+            InlineKeyboard = _views.ActionKeyboard(summary, lang),
             ReplyKeyboard = _ui.MainReplyKeyboard(lang)
         };
     }
@@ -501,7 +491,7 @@ public sealed class EditDebtWizard
                 summary.Remaining,
                 summary.Currency,
                 summary.DueOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
-            InlineKeyboard = DebtActionKeyboard(summary, lang),
+            InlineKeyboard = _views.ActionKeyboard(summary, lang),
             ReplyKeyboard = _ui.MainReplyKeyboard(lang)
         };
     }
@@ -578,56 +568,6 @@ public sealed class EditDebtWizard
         };
     }
 
-    public IReadOnlyList<IReadOnlyList<BotButton>> DebtActionKeyboard(DebtSummary summary, string lang)
-    {
-        if (summary.Status == DebtStatus.Cancelled)
-        {
-            return [];
-        }
-
-        var rows = new List<IReadOnlyList<BotButton>>();
-
-        if (summary.Status is DebtStatus.Open or DebtStatus.PartiallyPaid)
-        {
-            rows.Add(
-            [
-                new BotButton { Text = _localizer.Get(LocaleKeys.MenuRecordPayment, lang), CallbackData = $"{CallbackData.PayPrefix}{summary.Id}" },
-                new BotButton { Text = _localizer.Get(LocaleKeys.MarkAsPaid, lang), CallbackData = $"{CallbackData.MarkPaidPrefix}{summary.Id}" }
-            ]);
-            rows.Add(
-            [
-                new BotButton { Text = _localizer.Get(LocaleKeys.EditDebt, lang), CallbackData = $"{CallbackData.EditPrefix}{summary.Id}" },
-                new BotButton { Text = _localizer.Get(LocaleKeys.PlanButton, lang), CallbackData = $"{CallbackData.PlanPrefix}{summary.Id}" }
-            ]);
-        }
-
-        if (summary.Payments.Count > 0)
-        {
-            rows.Add(
-            [
-                new BotButton
-                {
-                    Text = _localizer.Get(LocaleKeys.FixPayments, lang),
-                    CallbackData = $"{CallbackData.FixPaymentsPrefix}{summary.Id}"
-                }
-            ]);
-        }
-
-        if (summary.Status is DebtStatus.Open or DebtStatus.PartiallyPaid)
-        {
-            rows.Add(
-            [
-                new BotButton
-                {
-                    Text = _localizer.Get(LocaleKeys.CancelDebt, lang),
-                    CallbackData = $"{CallbackData.CancelDebtPrefix}{summary.Id}"
-                }
-            ]);
-        }
-
-        return rows;
-    }
-
     private BotReply DatePrompt(string lang, string key) => new()
     {
         Text = _localizer.Get(key, lang),
@@ -651,36 +591,5 @@ public sealed class EditDebtWizard
             Text = _localizer.Get(LocaleKeys.DebtAskPromisedOn, lang),
             InlineKeyboard = rows
         };
-    }
-}
-
-internal static class BotInput
-{
-    public static bool TryParseAmount(string? text, out decimal amount)
-    {
-        amount = 0;
-        if (string.IsNullOrWhiteSpace(text))
-        {
-            return false;
-        }
-
-        return decimal.TryParse(text.Replace(',', '.'), NumberStyles.Number, CultureInfo.InvariantCulture, out amount)
-               && amount > 0;
-    }
-
-    public static bool TryParseDate(BotUpdate update, DateOnly today, out DateOnly date)
-    {
-        if (update.CallbackData == CallbackData.DateToday)
-        {
-            date = today;
-            return true;
-        }
-
-        return DateOnly.TryParseExact(
-            update.Text?.Trim(),
-            ["yyyy-MM-dd", "dd.MM.yyyy", "dd/MM/yyyy"],
-            CultureInfo.InvariantCulture,
-            DateTimeStyles.None,
-            out date);
     }
 }
