@@ -25,7 +25,6 @@ namespace DebtorsBot.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("DebtorsBot.Domain.Entities.Debt", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<DateOnly>("BorrowedOn")
@@ -94,7 +93,6 @@ namespace DebtorsBot.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("DebtorsBot.Domain.Entities.DebtInstallment", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<decimal>("Amount")
@@ -123,7 +121,6 @@ namespace DebtorsBot.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("DebtorsBot.Domain.Entities.Debtor", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<DateTimeOffset>("CreatedAt")
@@ -151,7 +148,6 @@ namespace DebtorsBot.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("DebtorsBot.Domain.Entities.Payment", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<decimal>("Amount")
@@ -183,7 +179,6 @@ namespace DebtorsBot.Infrastructure.Persistence.Migrations
             modelBuilder.Entity("DebtorsBot.Domain.Entities.ReminderLog", b =>
                 {
                     b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
                     b.Property<Guid>("DebtId")

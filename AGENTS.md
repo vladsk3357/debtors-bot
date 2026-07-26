@@ -25,13 +25,13 @@ docs/adr/                     # Architecture decisions (binding)
 
 ```bash
 dotnet build
-dotnet test
+dotnet test   # Infrastructure.Tests needs Docker (Testcontainers: Postgres + Redis)
 dotnet run --project src/DebtorsBot.Host
 docker compose --env-file .env up --build
 dotnet tool run dotnet-ef migrations add <Name> \
-  --project src/DebtorsBot.Infrastructure \
-  --startup-project src/DebtorsBot.Host \
-  --output-dir Persistence/Migrations
+ --project src/DebtorsBot.Infrastructure \
+ --startup-project src/DebtorsBot.Host \
+ --output-dir Persistence/Migrations
 ```
 
 Health: `GET http://localhost:8080/health`

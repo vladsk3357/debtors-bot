@@ -249,14 +249,16 @@ public sealed class DebtService : IDebtService
         }
 
         var today = await GetOwnerLocalTodayAsync(ownerTelegramUserId, ct);
-        debt.Payments.Add(new Payment
+        var payment = new Payment
         {
             DebtId = debt.Id,
             Amount = amount,
             PaidAt = ToPaidAt(paidOn, today),
             Method = method,
             Note = note
-        });
+        };
+        debt.Payments.Add(payment);
+        _db.Payments.Add(payment);
 
         debt.Status = DebtBalanceCalculator.ResolveStatus(debt);
         debt.UpdatedAt = DateTimeOffset.UtcNow;
@@ -283,14 +285,16 @@ public sealed class DebtService : IDebtService
         var remaining = DebtBalanceCalculator.Remaining(debt);
         if (remaining > 0)
         {
-            debt.Payments.Add(new Payment
+            var payment = new Payment
             {
                 DebtId = debt.Id,
                 Amount = remaining,
                 PaidAt = ToPaidAt(paidOn, ownerToday),
                 Method = method,
                 Note = string.IsNullOrWhiteSpace(note) ? "Marked paid" : note.Trim()
-            });
+            };
+            debt.Payments.Add(payment);
+            _db.Payments.Add(payment);
         }
 
         debt.Status = DebtStatus.Paid;
@@ -464,13 +468,15 @@ public sealed class DebtService : IDebtService
 
         foreach (var row in planRows)
         {
-            debt.Installments.Add(new DebtInstallment
+            var installment = new DebtInstallment
             {
                 DebtId = debt.Id,
                 Sequence = row.Sequence,
                 Amount = row.Amount,
                 DueOn = row.DueOn
-            });
+            };
+            debt.Installments.Add(installment);
+            _db.DebtInstallments.Add(installment);
         }
 
         debt.UpdatedAt = DateTimeOffset.UtcNow;

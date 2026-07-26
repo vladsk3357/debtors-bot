@@ -37,6 +37,7 @@ public sealed class AppDbContext : DbContext
         {
             e.ToTable("debtors");
             e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
             e.Property(x => x.DisplayName).HasMaxLength(128).IsRequired();
             e.Property(x => x.TelegramUsername).HasMaxLength(64);
             e.HasIndex(x => new { x.OwnerTelegramUserId, x.TelegramUsername });
@@ -50,6 +51,7 @@ public sealed class AppDbContext : DbContext
         {
             e.ToTable("debts");
             e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
             e.Property(x => x.Principal).HasPrecision(18, 2);
             e.Property(x => x.InterestRate).HasPrecision(18, 4);
             e.Property(x => x.FeeAmount).HasPrecision(18, 2);
@@ -73,6 +75,7 @@ public sealed class AppDbContext : DbContext
         {
             e.ToTable("debt_installments");
             e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
             e.Property(x => x.Amount).HasPrecision(18, 2);
             e.HasIndex(x => new { x.DebtId, x.Sequence }).IsUnique();
             e.HasIndex(x => new { x.DebtId, x.DueOn });
@@ -86,6 +89,7 @@ public sealed class AppDbContext : DbContext
         {
             e.ToTable("payments");
             e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
             e.Property(x => x.Amount).HasPrecision(18, 2);
             e.Property(x => x.Method).HasConversion<string>().HasMaxLength(32);
             e.Property(x => x.Note).HasMaxLength(500);
@@ -99,6 +103,7 @@ public sealed class AppDbContext : DbContext
         {
             e.ToTable("reminder_logs");
             e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
             e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(32);
             e.HasIndex(x => new { x.DebtId, x.Kind, x.ReminderDate }).IsUnique();
             e.HasOne(x => x.Debt)
