@@ -14,6 +14,7 @@ public sealed class AppDbContext : DbContext
     public DbSet<Debtor> Debtors => Set<Debtor>();
     public DbSet<Debt> Debts => Set<Debt>();
     public DbSet<Payment> Payments => Set<Payment>();
+    public DbSet<DebtInstallment> DebtInstallments => Set<DebtInstallment>();
     public DbSet<ReminderLog> ReminderLogs => Set<ReminderLog>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -66,6 +67,19 @@ public sealed class AppDbContext : DbContext
                 .WithMany(x => x.Debts)
                 .HasForeignKey(x => x.DebtorId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<DebtInstallment>(e =>
+        {
+            e.ToTable("debt_installments");
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Amount).HasPrecision(18, 2);
+            e.HasIndex(x => new { x.DebtId, x.Sequence }).IsUnique();
+            e.HasIndex(x => new { x.DebtId, x.DueOn });
+            e.HasOne(x => x.Debt)
+                .WithMany(x => x.Installments)
+                .HasForeignKey(x => x.DebtId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<Payment>(e =>

@@ -123,16 +123,14 @@ public sealed class DebtService : IDebtService
     public async Task<IReadOnlyList<DebtSummary>> ListOpenDebtsAsync(long ownerTelegramUserId, CancellationToken ct = default)
     {
         var today = await GetOwnerLocalTodayAsync(ownerTelegramUserId, ct);
-        var debts = await _db.Debts
-            .AsNoTracking()
-            .Include(d => d.Debtor)
-            .Include(d => d.Payments)
-            .Where(d => d.OwnerTelegramUserId == ownerTelegramUserId
-                        && (d.Status == DebtStatus.Open || d.Status == DebtStatus.PartiallyPaid))
+        var debts = await OpenDebtsQuery(ownerTelegramUserId)
             .OrderBy(d => d.DueOn)
             .ToListAsync(ct);
 
-        return debts.Select(d => ToSummary(d, today)).ToList();
+        return debts
+            .Select(d => ToSummary(d, today))
+            .OrderBy(d => d.EffectiveDueOn)
+            .ToList();
     }
 
     public async Task<IReadOnlyList<DebtSummary>> SearchDebtsAsync(
@@ -141,11 +139,7 @@ public sealed class DebtService : IDebtService
         DateOnly today,
         CancellationToken ct = default)
     {
-        var query = _db.Debts
-            .AsNoTracking()
-            .Include(d => d.Debtor)
-            .Include(d => d.Payments)
-            .Where(d => d.OwnerTelegramUserId == ownerTelegramUserId);
+        var query = DebtsWithDetailsQuery(ownerTelegramUserId);
 
         query = filter.Status switch
         {
@@ -167,28 +161,32 @@ public sealed class DebtService : IDebtService
             query = query.Where(d => d.DebtorId == debtorId);
         }
 
-        if (filter.DueFrom is { } dueFrom)
-        {
-            query = query.Where(d => d.DueOn >= dueFrom);
-        }
-
-        if (filter.DueTo is { } dueTo)
-        {
-            query = query.Where(d => d.DueOn <= dueTo);
-        }
-
         var debts = await query
             .OrderBy(d => d.DueOn)
             .ThenByDescending(d => d.BorrowedOn)
             .ToListAsync(ct);
 
         IEnumerable<DebtSummary> summaries = debts.Select(d => ToSummary(d, today));
+
+        if (filter.DueFrom is { } dueFrom)
+        {
+            summaries = summaries.Where(s => s.EffectiveDueOn >= dueFrom);
+        }
+
+        if (filter.DueTo is { } dueTo)
+        {
+            summaries = summaries.Where(s => s.EffectiveDueOn <= dueTo);
+        }
+
         if (filter.Health is { } health)
         {
             summaries = summaries.Where(s => s.TrackHealth == health);
         }
 
-        return summaries.ToList();
+        return summaries
+            .OrderBy(s => s.EffectiveDueOn)
+            .ThenByDescending(s => s.BorrowedOn)
+            .ToList();
     }
 
     public async Task<IReadOnlyList<DebtSummary>> ListDebtsForDebtorAsync(
@@ -197,11 +195,8 @@ public sealed class DebtService : IDebtService
         CancellationToken ct = default)
     {
         var today = await GetOwnerLocalTodayAsync(ownerTelegramUserId, ct);
-        var debts = await _db.Debts
-            .AsNoTracking()
-            .Include(d => d.Debtor)
-            .Include(d => d.Payments)
-            .Where(d => d.OwnerTelegramUserId == ownerTelegramUserId && d.DebtorId == debtorId)
+        var debts = await DebtsWithDetailsQuery(ownerTelegramUserId)
+            .Where(d => d.DebtorId == debtorId)
             .OrderByDescending(d => d.BorrowedOn)
             .ThenByDescending(d => d.DueOn)
             .ToListAsync(ct);
@@ -231,11 +226,8 @@ public sealed class DebtService : IDebtService
     public async Task<DebtSummary?> GetDebtAsync(long ownerTelegramUserId, Guid debtId, CancellationToken ct = default)
     {
         var today = await GetOwnerLocalTodayAsync(ownerTelegramUserId, ct);
-        var debt = await _db.Debts
-            .AsNoTracking()
-            .Include(d => d.Debtor)
-            .Include(d => d.Payments)
-            .FirstOrDefaultAsync(d => d.Id == debtId && d.OwnerTelegramUserId == ownerTelegramUserId, ct);
+        var debt = await DebtsWithDetailsQuery(ownerTelegramUserId)
+            .FirstOrDefaultAsync(d => d.Id == debtId, ct);
 
         return debt is null ? null : ToSummary(debt, today);
     }
@@ -249,10 +241,7 @@ public sealed class DebtService : IDebtService
         string? note,
         CancellationToken ct = default)
     {
-        var debt = await _db.Debts
-            .Include(d => d.Debtor)
-            .Include(d => d.Payments)
-            .FirstOrDefaultAsync(d => d.Id == debtId && d.OwnerTelegramUserId == ownerTelegramUserId, ct);
+        var debt = await TrackedDebtWithDetailsAsync(ownerTelegramUserId, debtId, ct);
 
         if (debt is null || debt.Status is DebtStatus.Cancelled or DebtStatus.Paid)
         {
@@ -283,10 +272,7 @@ public sealed class DebtService : IDebtService
         string? note,
         CancellationToken ct = default)
     {
-        var debt = await _db.Debts
-            .Include(d => d.Debtor)
-            .Include(d => d.Payments)
-            .FirstOrDefaultAsync(d => d.Id == debtId && d.OwnerTelegramUserId == ownerTelegramUserId, ct);
+        var debt = await TrackedDebtWithDetailsAsync(ownerTelegramUserId, debtId, ct);
 
         if (debt is null || debt.Status == DebtStatus.Cancelled)
         {
@@ -326,10 +312,7 @@ public sealed class DebtService : IDebtService
         DebtUpdate update,
         CancellationToken ct = default)
     {
-        var debt = await _db.Debts
-            .Include(d => d.Debtor)
-            .Include(d => d.Payments)
-            .FirstOrDefaultAsync(d => d.Id == debtId && d.OwnerTelegramUserId == ownerTelegramUserId, ct);
+        var debt = await TrackedDebtWithDetailsAsync(ownerTelegramUserId, debtId, ct);
 
         if (debt is null || debt.Status is DebtStatus.Cancelled or DebtStatus.Paid)
         {
@@ -408,10 +391,7 @@ public sealed class DebtService : IDebtService
         Guid debtId,
         CancellationToken ct = default)
     {
-        var debt = await _db.Debts
-            .Include(d => d.Debtor)
-            .Include(d => d.Payments)
-            .FirstOrDefaultAsync(d => d.Id == debtId && d.OwnerTelegramUserId == ownerTelegramUserId, ct);
+        var debt = await TrackedDebtWithDetailsAsync(ownerTelegramUserId, debtId, ct);
 
         if (debt is null || debt.Status is not (DebtStatus.Open or DebtStatus.PartiallyPaid))
         {
@@ -419,6 +399,106 @@ public sealed class DebtService : IDebtService
         }
 
         debt.Status = DebtStatus.Cancelled;
+        debt.UpdatedAt = DateTimeOffset.UtcNow;
+        await _db.SaveChangesAsync(ct);
+        var today = await GetOwnerLocalTodayAsync(ownerTelegramUserId, ct);
+        return ToSummary(debt, today);
+    }
+
+    public async Task<DebtSummary?> SetPromisedOnAsync(
+        long ownerTelegramUserId,
+        Guid debtId,
+        DateOnly? promisedOn,
+        CancellationToken ct = default)
+    {
+        var debt = await TrackedDebtWithDetailsAsync(ownerTelegramUserId, debtId, ct);
+
+        if (debt is null || debt.Status is not (DebtStatus.Open or DebtStatus.PartiallyPaid))
+        {
+            return null;
+        }
+
+        if (debt.Installments.Count > 0)
+        {
+            return null;
+        }
+
+        if (promisedOn is { } date && date < debt.BorrowedOn)
+        {
+            return null;
+        }
+
+        debt.PromisedOn = promisedOn;
+        debt.UpdatedAt = DateTimeOffset.UtcNow;
+        await _db.SaveChangesAsync(ct);
+        var today = await GetOwnerLocalTodayAsync(ownerTelegramUserId, ct);
+        return ToSummary(debt, today);
+    }
+
+    public async Task<DebtSummary?> ReplaceInstallmentPlanAsync(
+        long ownerTelegramUserId,
+        Guid debtId,
+        IReadOnlyList<InstallmentPlanItem> installments,
+        CancellationToken ct = default)
+    {
+        var debt = await TrackedDebtWithDetailsAsync(ownerTelegramUserId, debtId, ct);
+
+        if (debt is null || debt.Status is not (DebtStatus.Open or DebtStatus.PartiallyPaid))
+        {
+            return null;
+        }
+
+        var remaining = DebtBalanceCalculator.Remaining(debt);
+        var planRows = installments
+            .Select((item, index) => (Sequence: index + 1, item.Amount, item.DueOn))
+            .ToList();
+
+        if (!DebtSchedule.TryValidatePlan(planRows, remaining, debt.BorrowedOn, out _))
+        {
+            return null;
+        }
+
+        _db.DebtInstallments.RemoveRange(debt.Installments);
+        debt.Installments.Clear();
+        debt.PromisedOn = null;
+
+        foreach (var row in planRows)
+        {
+            debt.Installments.Add(new DebtInstallment
+            {
+                DebtId = debt.Id,
+                Sequence = row.Sequence,
+                Amount = row.Amount,
+                DueOn = row.DueOn
+            });
+        }
+
+        debt.UpdatedAt = DateTimeOffset.UtcNow;
+        await _db.SaveChangesAsync(ct);
+        var today = await GetOwnerLocalTodayAsync(ownerTelegramUserId, ct);
+        return ToSummary(debt, today);
+    }
+
+    public async Task<DebtSummary?> ClearInstallmentPlanAsync(
+        long ownerTelegramUserId,
+        Guid debtId,
+        CancellationToken ct = default)
+    {
+        var debt = await TrackedDebtWithDetailsAsync(ownerTelegramUserId, debtId, ct);
+
+        if (debt is null || debt.Status is not (DebtStatus.Open or DebtStatus.PartiallyPaid))
+        {
+            return null;
+        }
+
+        if (debt.Installments.Count == 0)
+        {
+            var todayNoop = await GetOwnerLocalTodayAsync(ownerTelegramUserId, ct);
+            return ToSummary(debt, todayNoop);
+        }
+
+        _db.DebtInstallments.RemoveRange(debt.Installments);
+        debt.Installments.Clear();
         debt.UpdatedAt = DateTimeOffset.UtcNow;
         await _db.SaveChangesAsync(ct);
         var today = await GetOwnerLocalTodayAsync(ownerTelegramUserId, ct);
@@ -436,6 +516,8 @@ public sealed class DebtService : IDebtService
             .ThenInclude(d => d.Debtor)
             .Include(p => p.Debt)
             .ThenInclude(d => d.Payments)
+            .Include(p => p.Debt)
+            .ThenInclude(d => d.Installments)
             .FirstOrDefaultAsync(p => p.Id == paymentId && p.Debt.OwnerTelegramUserId == ownerTelegramUserId, ct);
 
         if (payment is null || payment.Debt.Status == DebtStatus.Cancelled)
@@ -492,6 +574,8 @@ public sealed class DebtService : IDebtService
             .ThenInclude(d => d.Debtor)
             .Include(p => p.Debt)
             .ThenInclude(d => d.Payments)
+            .Include(p => p.Debt)
+            .ThenInclude(d => d.Installments)
             .FirstOrDefaultAsync(p => p.Id == paymentId && p.Debt.OwnerTelegramUserId == ownerTelegramUserId, ct);
 
         if (payment is null || payment.Debt.Status == DebtStatus.Cancelled)
@@ -518,6 +602,7 @@ public sealed class DebtService : IDebtService
             .AsNoTracking()
             .Include(d => d.Debtor)
             .Include(d => d.Payments)
+            .Include(d => d.Installments)
             .Include(d => d.Owner)
             .Where(d => openStatuses.Contains(d.Status))
             .ToListAsync(ct);
@@ -533,7 +618,8 @@ public sealed class DebtService : IDebtService
             }
 
             var localToday = UserClock.GetLocalDate(owner.TimeZone, utcNow);
-            var kind = ReminderClassifier.Classify(debt.DueOn, localToday);
+            var effectiveDue = DebtSchedule.EffectiveDueOn(debt);
+            var kind = ReminderClassifier.Classify(effectiveDue, localToday);
             if (kind is null)
             {
                 continue;
@@ -547,7 +633,8 @@ public sealed class DebtService : IDebtService
                 debt.Debtor.DisplayName,
                 DebtBalanceCalculator.Remaining(debt),
                 debt.Currency,
-                debt.DueOn,
+                effectiveDue,
+                ResolveScheduleSource(debt),
                 localToday,
                 kind.Value));
         }
@@ -609,6 +696,28 @@ public sealed class DebtService : IDebtService
         return LendingTrustEvaluator.Evaluate(debts, today);
     }
 
+    private IQueryable<Debt> OpenDebtsQuery(long ownerTelegramUserId) =>
+        DebtsWithDetailsQuery(ownerTelegramUserId)
+            .Where(d => d.Status == DebtStatus.Open || d.Status == DebtStatus.PartiallyPaid);
+
+    private IQueryable<Debt> DebtsWithDetailsQuery(long ownerTelegramUserId) =>
+        _db.Debts
+            .AsNoTracking()
+            .Include(d => d.Debtor)
+            .Include(d => d.Payments)
+            .Include(d => d.Installments)
+            .Where(d => d.OwnerTelegramUserId == ownerTelegramUserId);
+
+    private async Task<Debt?> TrackedDebtWithDetailsAsync(
+        long ownerTelegramUserId,
+        Guid debtId,
+        CancellationToken ct) =>
+        await _db.Debts
+            .Include(d => d.Debtor)
+            .Include(d => d.Payments)
+            .Include(d => d.Installments)
+            .FirstOrDefaultAsync(d => d.Id == debtId && d.OwnerTelegramUserId == ownerTelegramUserId, ct);
+
     private async Task<DateOnly> GetOwnerLocalTodayAsync(long ownerTelegramUserId, CancellationToken ct)
     {
         var timeZone = await _db.Users.AsNoTracking()
@@ -646,12 +755,31 @@ public sealed class DebtService : IDebtService
         return debtor;
     }
 
+    private static DebtScheduleSource ResolveScheduleSource(Debt debt)
+    {
+        if (debt.Installments.Count > 0)
+        {
+            return DebtScheduleSource.Installment;
+        }
+
+        return debt.PromisedOn is not null ? DebtScheduleSource.Promised : DebtScheduleSource.Contractual;
+    }
+
     private static DebtSummary ToSummary(Debt debt, DateOnly today)
     {
         var payments = debt.Payments
             .OrderBy(p => p.PaidAt)
             .Select(p => new PaymentLine(p.Id, p.Amount, p.PaidAt, p.Method, p.Note))
             .ToList();
+
+        var totalPaid = DebtBalanceCalculator.TotalPaid(debt);
+        var allocation = InstallmentAllocator.Allocate(debt.Installments, totalPaid);
+        var installmentLines = allocation.Items
+            .Select(i => new InstallmentLine(i.Sequence, i.Amount, i.DueOn, i.Status, i.Allocated))
+            .ToList();
+
+        var effectiveDue = DebtSchedule.EffectiveDueOn(debt);
+        var scheduleSource = ResolveScheduleSource(debt);
 
         return new(
             debt.Id,
@@ -663,12 +791,19 @@ public sealed class DebtService : IDebtService
             debt.Currency,
             debt.BorrowedOn,
             debt.DueOn,
+            debt.PromisedOn,
+            effectiveDue,
+            scheduleSource,
+            debt.Installments.Count > 0,
+            allocation.NextUnpaid?.DueOn,
+            allocation.NextUnpaid?.Amount,
             debt.Status,
             debt.InterestType,
             debt.InterestRate,
             debt.FeeAmount,
             debt.Notes,
             DebtHealthEvaluator.Evaluate(debt, today),
-            payments);
+            payments,
+            installmentLines);
     }
 }

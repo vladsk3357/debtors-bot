@@ -17,7 +17,7 @@ public sealed class DebtCsvExporterTests
 
         var text = Encoding.UTF8.GetString(bytes);
         Assert.StartsWith(
-            "DebtId,Debtor,Username,Status,Principal,TotalOwed,Remaining,Currency,BorrowedOn,DueOn,InterestType,InterestRate,FeeAmount,Notes,TrackHealth,PaymentCount",
+            "DebtId,Debtor,Username,Status,Principal,TotalOwed,Remaining,Currency,BorrowedOn,DueOn,PromisedOn,EffectiveDueOn,HasInstallmentPlan,InterestType,InterestRate,FeeAmount,Notes,TrackHealth,PaymentCount",
             text.TrimStart('\uFEFF'));
     }
 
@@ -44,13 +44,20 @@ public sealed class DebtCsvExporterTests
             CurrencyCode.UAH,
             new DateOnly(2026, 1, 2),
             new DateOnly(2026, 2, 3),
+            null,
+            new DateOnly(2026, 2, 3),
+            DebtScheduleSource.Contractual,
+            false,
+            null,
+            null,
             DebtStatus.PartiallyPaid,
             InterestType.FixedFee,
             0m,
             10.5m,
             "note \"x\"",
             DebtTrackHealth.AtRisk,
-            [new PaymentLine(paymentId, 50.25m, DateTimeOffset.Parse("2026-01-15T12:00:00Z"), PaymentMethod.Cash, null)]);
+            [new PaymentLine(paymentId, 50.25m, DateTimeOffset.Parse("2026-01-15T12:00:00Z"), PaymentMethod.Cash, null)],
+            []);
 
         var text = Encoding.UTF8.GetString(DebtCsvExporter.BuildCsv([summary])).TrimStart('\uFEFF');
         var lines = text.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
@@ -62,6 +69,7 @@ public sealed class DebtCsvExporterTests
         Assert.Contains("60.25", lines[1]);
         Assert.Contains("2026-01-02", lines[1]);
         Assert.Contains("2026-02-03", lines[1]);
+        Assert.Contains("false", lines[1]);
         Assert.Contains("\"note \"\"x\"\"\"", lines[1]);
         Assert.Contains(",1", lines[1]);
     }

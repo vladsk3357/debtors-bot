@@ -17,7 +17,7 @@ public static class DebtCsvExporter
     {
         var sb = new StringBuilder();
         sb.AppendLine(
-            "DebtId,Debtor,Username,Status,Principal,TotalOwed,Remaining,Currency,BorrowedOn,DueOn,InterestType,InterestRate,FeeAmount,Notes,TrackHealth,PaymentCount");
+            "DebtId,Debtor,Username,Status,Principal,TotalOwed,Remaining,Currency,BorrowedOn,DueOn,PromisedOn,EffectiveDueOn,HasInstallmentPlan,InterestType,InterestRate,FeeAmount,Notes,TrackHealth,PaymentCount");
 
         foreach (var d in debts)
         {
@@ -40,6 +40,12 @@ public static class DebtCsvExporter
                 .Append(d.BorrowedOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))
                 .Append(',')
                 .Append(d.DueOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))
+                .Append(',')
+                .Append(d.PromisedOn?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? string.Empty)
+                .Append(',')
+                .Append(d.EffectiveDueOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture))
+                .Append(',')
+                .Append(d.HasInstallmentPlan ? "true" : "false")
                 .Append(',')
                 .Append(Escape(d.InterestType.ToString()))
                 .Append(',')

@@ -19,7 +19,7 @@ public static class DebtHealthEvaluator
             return DebtTrackHealth.OnTrack;
         }
 
-        return EvaluateDueDate(debt.DueOn, today);
+        return EvaluateDueDate(DebtSchedule.EffectiveDueOn(debt), today);
     }
 
     public static DebtTrackHealth EvaluateDueDate(DateOnly dueOn, DateOnly today)

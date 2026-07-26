@@ -93,7 +93,7 @@ public sealed class EditDebtWizard
                            summary.DebtorDisplayName,
                            summary.Remaining,
                            summary.Currency,
-                           summary.DueOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                           summary.EffectiveDueOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                            summary.TrackHealth switch
                            {
                                DebtTrackHealth.OnTrack => _localizer.Get(LocaleKeys.HealthOnTrack, lang),
@@ -156,6 +156,7 @@ public sealed class EditDebtWizard
             WizardSteps.Currency => await HandleCurrencyAsync(user, lang, debtId, update, ct),
             WizardSteps.BorrowedOn => await HandleBorrowedOnAsync(user, lang, debtId, update, ct),
             WizardSteps.DueOn => await HandleDueOnAsync(user, lang, debtId, update, ct),
+            WizardSteps.PromisedOn => await HandlePromisedOnAsync(user, lang, debtId, update, ct),
             WizardSteps.Interest => await HandleInterestAsync(user, lang, state, debtId, update, ct),
             WizardSteps.FixedFee => await HandleFixedFeeAsync(user, lang, debtId, update, ct),
             WizardSteps.Percent => await HandlePercentAsync(user, lang, debtId, update, ct),
@@ -189,11 +190,21 @@ public sealed class EditDebtWizard
             "currency" => WizardSteps.Currency,
             "borrowed" => WizardSteps.BorrowedOn,
             "due" => WizardSteps.DueOn,
+            "promised" => WizardSteps.PromisedOn,
             "interest" => WizardSteps.Interest,
             "notes" => WizardSteps.Notes,
             "debtor" => WizardSteps.Debtor,
             _ => WizardSteps.Menu
         };
+
+        if (state.Step == WizardSteps.PromisedOn)
+        {
+            var current = await _debts.GetDebtAsync(user.TelegramUserId, debtId, ct);
+            if (current is null || current.HasInstallmentPlan)
+            {
+                return await RestartMenuAsync(user, lang, debtId, ct);
+            }
+        }
 
         if (state.Step == WizardSteps.Menu)
         {
@@ -211,6 +222,7 @@ public sealed class EditDebtWizard
             },
             WizardSteps.BorrowedOn => DatePrompt(lang, LocaleKeys.AddDebtAskBorrowedOn),
             WizardSteps.DueOn => DatePrompt(lang, LocaleKeys.AddDebtAskDueOn),
+            WizardSteps.PromisedOn => PromisedPrompt(lang),
             WizardSteps.Interest => new BotReply
             {
                 Text = _localizer.Get(LocaleKeys.AddDebtAskInterest, lang),
@@ -226,6 +238,49 @@ public sealed class EditDebtWizard
             },
             WizardSteps.Debtor => new BotReply { Text = _localizer.Get(LocaleKeys.AddDebtAskDebtor, lang) },
             _ => await RestartMenuAsync(user, lang, debtId, ct)
+        };
+    }
+
+    private async Task<BotReply> HandlePromisedOnAsync(
+        Domain.Entities.User user, string lang, Guid debtId, BotUpdate update, CancellationToken ct)
+    {
+        if (update.CallbackData == CallbackData.PromisedClear)
+        {
+            var cleared = await _debts.SetPromisedOnAsync(user.TelegramUserId, debtId, null, ct);
+            await _state.ClearAsync(user.TelegramUserId, ct);
+            if (cleared is null)
+            {
+                return new BotReply { Text = _localizer.Get(LocaleKeys.DebtNotEditable, lang) };
+            }
+
+            return new BotReply
+            {
+                Text = _localizer.Get(LocaleKeys.DebtPromisedCleared, lang),
+                InlineKeyboard = DebtActionKeyboard(cleared, lang),
+                ReplyKeyboard = _ui.MainReplyKeyboard(lang)
+            };
+        }
+
+        if (!BotInput.TryParseDate(update, UserDate.Today(user), out var date))
+        {
+            return PromisedPrompt(lang);
+        }
+
+        var summary = await _debts.SetPromisedOnAsync(user.TelegramUserId, debtId, date, ct);
+        await _state.ClearAsync(user.TelegramUserId, ct);
+        if (summary is null)
+        {
+            return new BotReply { Text = _localizer.Get(LocaleKeys.DebtNotEditable, lang) };
+        }
+
+        return new BotReply
+        {
+            Text = _localizer.Get(
+                LocaleKeys.DebtPromisedSet,
+                lang,
+                date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)),
+            InlineKeyboard = DebtActionKeyboard(summary, lang),
+            ReplyKeyboard = _ui.MainReplyKeyboard(lang)
         };
     }
 
@@ -470,38 +525,58 @@ public sealed class EditDebtWizard
         return EditMenu(summary, lang);
     }
 
-    private BotReply EditMenu(DebtSummary summary, string lang) => new()
+    private BotReply EditMenu(DebtSummary summary, string lang)
     {
-        Text = _localizer.Get(
-            LocaleKeys.EditDebtMenu,
-            lang,
-            summary.DebtorDisplayName,
-            summary.Principal,
-            summary.Remaining,
-            summary.Currency,
-            summary.BorrowedOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-            summary.DueOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-            summary.InterestType,
-            summary.Notes ?? "-"),
-        InlineKeyboard =
+        var rows = new List<IReadOnlyList<BotButton>>();
+        rows.Add(
         [
+            new BotButton { Text = _localizer.Get(LocaleKeys.EditFieldAmount, lang), CallbackData = CallbackData.EditFieldPrefix + "amount" },
+            new BotButton { Text = _localizer.Get(LocaleKeys.EditFieldCurrency, lang), CallbackData = CallbackData.EditFieldPrefix + "currency" }
+        ]);
+        rows.Add(
+        [
+            new BotButton { Text = _localizer.Get(LocaleKeys.EditFieldBorrowed, lang), CallbackData = CallbackData.EditFieldPrefix + "borrowed" },
+            new BotButton { Text = _localizer.Get(LocaleKeys.EditFieldDue, lang), CallbackData = CallbackData.EditFieldPrefix + "due" }
+        ]);
+
+        if (!summary.HasInstallmentPlan)
+        {
+            rows.Add(
             [
-                new BotButton { Text = _localizer.Get(LocaleKeys.EditFieldAmount, lang), CallbackData = CallbackData.EditFieldPrefix + "amount" },
-                new BotButton { Text = _localizer.Get(LocaleKeys.EditFieldCurrency, lang), CallbackData = CallbackData.EditFieldPrefix + "currency" }
-            ],
-            [
-                new BotButton { Text = _localizer.Get(LocaleKeys.EditFieldBorrowed, lang), CallbackData = CallbackData.EditFieldPrefix + "borrowed" },
-                new BotButton { Text = _localizer.Get(LocaleKeys.EditFieldDue, lang), CallbackData = CallbackData.EditFieldPrefix + "due" }
-            ],
-            [
-                new BotButton { Text = _localizer.Get(LocaleKeys.EditFieldInterest, lang), CallbackData = CallbackData.EditFieldPrefix + "interest" },
-                new BotButton { Text = _localizer.Get(LocaleKeys.EditFieldNotes, lang), CallbackData = CallbackData.EditFieldPrefix + "notes" }
-            ],
-            [
-                new BotButton { Text = _localizer.Get(LocaleKeys.EditFieldDebtor, lang), CallbackData = CallbackData.EditFieldPrefix + "debtor" }
-            ]
-        ]
-    };
+                new BotButton
+                {
+                    Text = _localizer.Get(LocaleKeys.EditFieldPromised, lang),
+                    CallbackData = CallbackData.EditFieldPrefix + "promised"
+                }
+            ]);
+        }
+
+        rows.Add(
+        [
+            new BotButton { Text = _localizer.Get(LocaleKeys.EditFieldInterest, lang), CallbackData = CallbackData.EditFieldPrefix + "interest" },
+            new BotButton { Text = _localizer.Get(LocaleKeys.EditFieldNotes, lang), CallbackData = CallbackData.EditFieldPrefix + "notes" }
+        ]);
+        rows.Add(
+        [
+            new BotButton { Text = _localizer.Get(LocaleKeys.EditFieldDebtor, lang), CallbackData = CallbackData.EditFieldPrefix + "debtor" }
+        ]);
+
+        return new BotReply
+        {
+            Text = _localizer.Get(
+                LocaleKeys.EditDebtMenu,
+                lang,
+                summary.DebtorDisplayName,
+                summary.Principal,
+                summary.Remaining,
+                summary.Currency,
+                summary.BorrowedOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                summary.DueOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                summary.InterestType,
+                summary.Notes ?? "-"),
+            InlineKeyboard = rows
+        };
+    }
 
     public IReadOnlyList<IReadOnlyList<BotButton>> DebtActionKeyboard(DebtSummary summary, string lang)
     {
@@ -521,7 +596,8 @@ public sealed class EditDebtWizard
             ]);
             rows.Add(
             [
-                new BotButton { Text = _localizer.Get(LocaleKeys.EditDebt, lang), CallbackData = $"{CallbackData.EditPrefix}{summary.Id}" }
+                new BotButton { Text = _localizer.Get(LocaleKeys.EditDebt, lang), CallbackData = $"{CallbackData.EditPrefix}{summary.Id}" },
+                new BotButton { Text = _localizer.Get(LocaleKeys.PlanButton, lang), CallbackData = $"{CallbackData.PlanPrefix}{summary.Id}" }
             ]);
         }
 
@@ -557,6 +633,25 @@ public sealed class EditDebtWizard
         Text = _localizer.Get(key, lang),
         InlineKeyboard = _ui.DateInline(lang)
     };
+
+    private BotReply PromisedPrompt(string lang)
+    {
+        var rows = new List<IReadOnlyList<BotButton>>();
+        rows.AddRange(_ui.DateInline(lang));
+        rows.Add(
+        [
+            new BotButton
+            {
+                Text = _localizer.Get(LocaleKeys.DebtClearPromised, lang),
+                CallbackData = CallbackData.PromisedClear
+            }
+        ]);
+        return new BotReply
+        {
+            Text = _localizer.Get(LocaleKeys.DebtAskPromisedOn, lang),
+            InlineKeyboard = rows
+        };
+    }
 }
 
 internal static class BotInput

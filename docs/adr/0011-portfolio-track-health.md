@@ -27,7 +27,7 @@ Health is computed, not stored.
 ## Consequences
 
 - Instant visibility of overdue and soon-due debts.
-- Does not consider custom “promised” dates beyond `DueOn`.
+- Schedule date for health is `EffectiveDueOn` (promised date or next unpaid installment when present; otherwise `DueOn`) — see ADR 0017.
 - “Today” is the owner’s local calendar day (see ADR 0014; previously UTC).
 
 ## Alternatives considered

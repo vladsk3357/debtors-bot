@@ -375,7 +375,7 @@ public sealed class FindDebtsWizard
                 d.DebtorDisplayName,
                 d.Remaining,
                 d.Currency,
-                d.DueOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                d.EffectiveDueOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                 HealthLabel(d.TrackHealth, lang)));
 
         var header = _localizer.Get(LocaleKeys.FindResultsHeader, lang, debts.Count);

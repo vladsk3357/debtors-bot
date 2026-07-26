@@ -56,6 +56,20 @@ public interface IDebtService
         CancellationToken ct = default);
     Task<DebtSummary?> UpdateDebtAsync(long ownerTelegramUserId, Guid debtId, DebtUpdate update, CancellationToken ct = default);
     Task<DebtSummary?> CancelDebtAsync(long ownerTelegramUserId, Guid debtId, CancellationToken ct = default);
+    Task<DebtSummary?> SetPromisedOnAsync(
+        long ownerTelegramUserId,
+        Guid debtId,
+        DateOnly? promisedOn,
+        CancellationToken ct = default);
+    Task<DebtSummary?> ReplaceInstallmentPlanAsync(
+        long ownerTelegramUserId,
+        Guid debtId,
+        IReadOnlyList<InstallmentPlanItem> installments,
+        CancellationToken ct = default);
+    Task<DebtSummary?> ClearInstallmentPlanAsync(
+        long ownerTelegramUserId,
+        Guid debtId,
+        CancellationToken ct = default);
     Task<DebtSummary?> UpdatePaymentAsync(
         long ownerTelegramUserId,
         Guid paymentId,
@@ -99,6 +113,22 @@ public sealed record PaymentLine(
     PaymentMethod Method,
     string? Note);
 
+public sealed record InstallmentPlanItem(decimal Amount, DateOnly DueOn);
+
+public sealed record InstallmentLine(
+    int Sequence,
+    decimal Amount,
+    DateOnly DueOn,
+    InstallmentProgressStatus Status,
+    decimal Allocated);
+
+public enum DebtScheduleSource
+{
+    Contractual = 0,
+    Promised = 1,
+    Installment = 2
+}
+
 public sealed record PaymentUpdate(
     decimal? Amount = null,
     DateOnly? PaidOn = null,
@@ -116,13 +146,20 @@ public sealed record DebtSummary(
     CurrencyCode Currency,
     DateOnly BorrowedOn,
     DateOnly DueOn,
+    DateOnly? PromisedOn,
+    DateOnly EffectiveDueOn,
+    DebtScheduleSource ScheduleSource,
+    bool HasInstallmentPlan,
+    DateOnly? NextInstallmentDueOn,
+    decimal? NextInstallmentAmount,
     DebtStatus Status,
     InterestType InterestType,
     decimal InterestRate,
     decimal FeeAmount,
     string? Notes,
     DebtTrackHealth TrackHealth,
-    IReadOnlyList<PaymentLine> Payments);
+    IReadOnlyList<PaymentLine> Payments,
+    IReadOnlyList<InstallmentLine> Installments);
 
 public sealed record DebtUpdate(
     decimal? Principal = null,
@@ -147,5 +184,6 @@ public sealed record DebtReminderCandidate(
     decimal Remaining,
     CurrencyCode Currency,
     DateOnly DueOn,
+    DebtScheduleSource ScheduleSource,
     DateOnly LocalToday,
     ReminderKind Kind);

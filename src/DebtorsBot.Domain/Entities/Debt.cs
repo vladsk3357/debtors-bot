@@ -11,6 +11,7 @@ public class Debt
     public CurrencyCode Currency { get; set; }
     public DateOnly BorrowedOn { get; set; }
     public DateOnly DueOn { get; set; }
+    public DateOnly? PromisedOn { get; set; }
     public DebtStatus Status { get; set; } = DebtStatus.Open;
     public InterestType InterestType { get; set; } = InterestType.None;
     public decimal InterestRate { get; set; }
@@ -22,5 +23,6 @@ public class Debt
     public User Owner { get; set; } = null!;
     public Debtor Debtor { get; set; } = null!;
     public ICollection<Payment> Payments { get; set; } = new List<Payment>();
+    public ICollection<DebtInstallment> Installments { get; set; } = new List<DebtInstallment>();
     public ICollection<ReminderLog> ReminderLogs { get; set; } = new List<ReminderLog>();
 }

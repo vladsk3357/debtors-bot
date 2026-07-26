@@ -20,3 +20,4 @@ This folder captures significant technical decisions for Debtors Bot.
 | [0014](0014-user-timezone-reminder-prefs.md) | User timezone and reminder preferences | Accepted |
 | [0015](0015-cancel-debt-and-payment-corrections.md) | Cancel debt and payment corrections | Accepted |
 | [0016](0016-find-and-csv-export.md) | Find filters and CSV document export | Accepted |
+| [0017](0017-installments-and-promised-dates.md) | Installment plans and promised dates | Accepted |

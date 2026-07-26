@@ -42,6 +42,10 @@ public static class CallbackData
     public const string CancelDebtYesPrefix = "cxl:yes:";
     public const string CancelDebtNoPrefix = "cxl:no:";
     public const string FixPaymentsPrefix = "fixpay:";
+    public const string PlanPrefix = "plan:";
+    public const string PlanCountPrefix = "planc:";
+    public const string PlanClear = "plan:clear";
+    public const string PromisedClear = "promised:clear";
     public const string PaymentCorrectionPrefix = "pc:";
     public const string PaymentCorrectionFieldPrefix = "pcf:";
     public const string PaymentCorrectionDeleteYes = "pcd:yes";
@@ -70,6 +74,7 @@ public static class WizardNames
     public const string PaymentCorrection = "PaymentCorrection";
     public const string Settings = "Settings";
     public const string FindDebts = "FindDebts";
+    public const string InstallmentPlan = "InstallmentPlan";
 }
 
 public static class WizardSteps
@@ -79,6 +84,7 @@ public static class WizardSteps
     public const string Currency = "Currency";
     public const string BorrowedOn = "BorrowedOn";
     public const string DueOn = "DueOn";
+    public const string PromisedOn = "PromisedOn";
     public const string Interest = "Interest";
     public const string FixedFee = "FixedFee";
     public const string Percent = "Percent";
@@ -96,4 +102,7 @@ public static class WizardSteps
     public const string DueFrom = "DueFrom";
     public const string DueTo = "DueTo";
     public const string Results = "Results";
+    public const string PlanCount = "PlanCount";
+    public const string PlanAmount = "PlanAmount";
+    public const string PlanDueOn = "PlanDueOn";
 }

@@ -38,11 +38,17 @@ public sealed class DebtReminderJob
             }
 
             var lang = candidate.OwnerLanguage ?? "uk";
-            var key = candidate.Kind switch
+            var key = (candidate.Kind, candidate.ScheduleSource) switch
             {
-                ReminderKind.DueInThreeDays => LocaleKeys.ReminderDueSoon,
-                ReminderKind.DueToday => LocaleKeys.ReminderDueToday,
-                ReminderKind.Overdue => LocaleKeys.ReminderOverdue,
+                (ReminderKind.DueInThreeDays, DebtScheduleSource.Installment) => LocaleKeys.ReminderInstallmentDueSoon,
+                (ReminderKind.DueToday, DebtScheduleSource.Installment) => LocaleKeys.ReminderInstallmentDueToday,
+                (ReminderKind.Overdue, DebtScheduleSource.Installment) => LocaleKeys.ReminderInstallmentOverdue,
+                (ReminderKind.DueInThreeDays, DebtScheduleSource.Promised) => LocaleKeys.ReminderPromisedDueSoon,
+                (ReminderKind.DueToday, DebtScheduleSource.Promised) => LocaleKeys.ReminderPromisedDueToday,
+                (ReminderKind.Overdue, DebtScheduleSource.Promised) => LocaleKeys.ReminderPromisedOverdue,
+                (ReminderKind.DueInThreeDays, _) => LocaleKeys.ReminderDueSoon,
+                (ReminderKind.DueToday, _) => LocaleKeys.ReminderDueToday,
+                (ReminderKind.Overdue, _) => LocaleKeys.ReminderOverdue,
                 _ => throw new ArgumentOutOfRangeException(nameof(candidate.Kind), candidate.Kind, null)
             };
 

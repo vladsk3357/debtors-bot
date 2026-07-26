@@ -19,6 +19,7 @@ public sealed class UpdateRouter
     private readonly PaymentCorrectionWizard _paymentCorrection;
     private readonly SettingsInterestWizard _settingsInterest;
     private readonly FindDebtsWizard _findDebts;
+    private readonly InstallmentPlanWizard _installmentPlan;
     private readonly DebtorHistoryFormatter _history;
 
     public UpdateRouter(
@@ -33,6 +34,7 @@ public sealed class UpdateRouter
         PaymentCorrectionWizard paymentCorrection,
         SettingsInterestWizard settingsInterest,
         FindDebtsWizard findDebts,
+        InstallmentPlanWizard installmentPlan,
         DebtorHistoryFormatter history)
     {
         _users = users;
@@ -46,6 +48,7 @@ public sealed class UpdateRouter
         _paymentCorrection = paymentCorrection;
         _settingsInterest = settingsInterest;
         _findDebts = findDebts;
+        _installmentPlan = installmentPlan;
         _history = history;
     }
 
@@ -428,6 +431,15 @@ public sealed class UpdateRouter
             return still?.Wizard == WizardNames.EditDebt ? _ui.AttachWizardChrome(lang, editReply) : editReply;
         }
 
+        var planReply = await _installmentPlan.TryStartFromCallbackAsync(user, lang, data, ct);
+        if (planReply is not null)
+        {
+            var stillPlan = await _state.GetAsync(user.TelegramUserId, ct);
+            return stillPlan?.Wizard == WizardNames.InstallmentPlan
+                ? _ui.AttachWizardChrome(lang, planReply)
+                : planReply;
+        }
+
         var fixReply = await _paymentCorrection.TryStartFromCallbackAsync(user, lang, data, ct);
         if (fixReply is not null)
         {
@@ -482,8 +494,21 @@ public sealed class UpdateRouter
             WizardNames.PaymentCorrection => await ContinuePaymentCorrectionGuardedAsync(user, lang, state, update, ct),
             WizardNames.Settings => await ContinueSettingsInterestGuardedAsync(user, lang, state, update, ct),
             WizardNames.FindDebts => await ContinueFindGuardedAsync(user, lang, state, update, ct),
+            WizardNames.InstallmentPlan => await ContinueInstallmentPlanGuardedAsync(user, lang, state, update, ct),
             _ => WelcomeMenu(lang)
         };
+    }
+
+    private async Task<BotReply> ContinueInstallmentPlanGuardedAsync(
+        Domain.Entities.User user,
+        string lang,
+        ConversationState state,
+        BotUpdate update,
+        CancellationToken ct)
+    {
+        var reply = await _installmentPlan.ContinueAsync(user, lang, state, update, ct);
+        var still = await _state.GetAsync(user.TelegramUserId, ct);
+        return still?.Wizard == WizardNames.InstallmentPlan ? _ui.AttachWizardChrome(lang, reply) : reply;
     }
 
     private async Task<BotReply> ContinueFindGuardedAsync(
@@ -604,8 +629,20 @@ public sealed class UpdateRouter
             WizardNames.PaymentCorrection => await StepBackPaymentCorrectionAsync(user, lang, state, ct),
             WizardNames.Settings => await _settingsInterest.StepBackAsync(user, lang, ct),
             WizardNames.FindDebts => await StepBackFindAsync(user, lang, state, ct),
+            WizardNames.InstallmentPlan => await StepBackInstallmentPlanAsync(user, lang, state, ct),
             _ => await ExitWizardAsync(user.TelegramUserId, lang, ct)
         };
+    }
+
+    private async Task<BotReply> StepBackInstallmentPlanAsync(
+        Domain.Entities.User user,
+        string lang,
+        ConversationState state,
+        CancellationToken ct)
+    {
+        var reply = await _installmentPlan.StepBackAsync(user, lang, state, ct);
+        var still = await _state.GetAsync(user.TelegramUserId, ct);
+        return still?.Wizard == WizardNames.InstallmentPlan ? _ui.AttachWizardChrome(lang, reply) : reply;
     }
 
     private async Task<BotReply> StepBackFindAsync(
@@ -679,7 +716,7 @@ public sealed class UpdateRouter
                 d.DebtorDisplayName,
                 d.Remaining,
                 d.Currency,
-                d.DueOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                d.EffectiveDueOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                 HealthLabel(d.TrackHealth, lang)));
 
         var buttons = debts.Select(d => new[]
@@ -783,8 +820,61 @@ public sealed class UpdateRouter
             summary.DebtorDisplayName,
             summary.Remaining,
             summary.Currency,
-            summary.DueOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            summary.EffectiveDueOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             HealthLabel(summary.TrackHealth, lang));
+
+        var extra = new List<string>();
+        if (summary.PromisedOn is { } promised && !summary.HasInstallmentPlan)
+        {
+            extra.Add(_localizer.Get(
+                LocaleKeys.DebtPromisedLine,
+                lang,
+                promised.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                summary.DueOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)));
+        }
+
+        if (summary.HasInstallmentPlan)
+        {
+            extra.Add(_localizer.Get(LocaleKeys.PlanHeader, lang));
+            if (summary.NextInstallmentDueOn is { } nextDue && summary.NextInstallmentAmount is { } nextAmount)
+            {
+                var nextSeq = summary.Installments
+                    .FirstOrDefault(i => i.Status != InstallmentProgressStatus.Covered)
+                    ?.Sequence ?? summary.Installments.Count;
+                extra.Add(_localizer.Get(
+                    LocaleKeys.PlanNext,
+                    lang,
+                    nextAmount,
+                    summary.Currency,
+                    nextDue.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                    nextSeq,
+                    summary.Installments.Count));
+            }
+
+            foreach (var item in summary.Installments)
+            {
+                var statusLabel = item.Status switch
+                {
+                    InstallmentProgressStatus.Covered => _localizer.Get(LocaleKeys.PlanStatusCovered, lang),
+                    InstallmentProgressStatus.Partial => _localizer.Get(LocaleKeys.PlanStatusPartial, lang),
+                    InstallmentProgressStatus.Unpaid => _localizer.Get(LocaleKeys.PlanStatusUnpaid, lang),
+                    _ => throw new ArgumentOutOfRangeException(nameof(item.Status), item.Status, null)
+                };
+                extra.Add(_localizer.Get(
+                    LocaleKeys.PlanItem,
+                    lang,
+                    item.Sequence,
+                    item.Amount,
+                    summary.Currency,
+                    item.DueOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                    statusLabel));
+            }
+        }
+
+        if (extra.Count > 0)
+        {
+            text = text + "\n" + string.Join('\n', extra);
+        }
 
         if (summary.Payments.Count > 0)
         {
@@ -905,7 +995,7 @@ public sealed class UpdateRouter
             d.DebtorDisplayName,
             d.Remaining,
             d.Currency,
-            d.DueOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+            d.EffectiveDueOn.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
             HealthLabel(d.TrackHealth, lang));
 
     private string HealthLabel(DebtTrackHealth health, string lang) =>
