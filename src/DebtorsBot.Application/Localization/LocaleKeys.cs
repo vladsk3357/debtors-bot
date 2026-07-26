@@ -13,6 +13,16 @@ public static class LocaleKeys
     public const string MenuSettings = "Menu.Settings";
     public const string AddDebtAskDebtor = "AddDebt.AskDebtor";
     public const string AddDebtAskAmount = "AddDebt.AskAmount";
+    public const string TrustUnknown = "Trust.Unknown";
+    public const string TrustWorthIt = "Trust.WorthIt";
+    public const string TrustCaution = "Trust.Caution";
+    public const string TrustNotRecommended = "Trust.NotRecommended";
+    public const string TrustReasonNoHistory = "Trust.Reason.NoHistory";
+    public const string TrustReasonHasOverdueOpen = "Trust.Reason.HasOverdueOpen";
+    public const string TrustReasonHasOpenDebts = "Trust.Reason.HasOpenDebts";
+    public const string TrustReasonLateRepayments = "Trust.Reason.LateRepayments";
+    public const string TrustReasonStrongOnTimeHistory = "Trust.Reason.StrongOnTimeHistory";
+    public const string TrustHeader = "Trust.Header";
     public const string AddDebtAskCurrency = "AddDebt.AskCurrency";
     public const string AddDebtAskBorrowedOn = "AddDebt.AskBorrowedOn";
     public const string AddDebtAskDueOn = "AddDebt.AskDueOn";
@@ -56,6 +66,10 @@ public static class LocaleKeys
     public const string Skip = "Common.Skip";
     public const string Confirm = "Common.Confirm";
     public const string Today = "Common.Today";
+    public const string NavBack = "Common.Back";
+    public const string NavCancel = "Common.Cancel";
+    public const string SteppedBack = "Common.SteppedBack";
+    public const string NothingToStepBack = "Common.NothingToStepBack";
     public const string InterestNone = "Interest.None";
     public const string InterestFixed = "Interest.Fixed";
     public const string InterestPercent = "Interest.Percent";

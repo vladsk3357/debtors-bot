@@ -1,4 +1,5 @@
 using DebtorsBot.Domain.Enums;
+using DebtorsBot.Domain.Services;
 
 namespace DebtorsBot.Application.Abstractions;
 
@@ -32,6 +33,12 @@ public interface IDebtService
     Task<DebtSummary?> UpdateDebtAsync(long ownerTelegramUserId, Guid debtId, DebtUpdate update, CancellationToken ct = default);
     Task<IReadOnlyList<DebtReminderCandidate>> GetReminderCandidatesAsync(DateOnly todayUtc, CancellationToken ct = default);
     Task<bool> TryLogReminderAsync(Guid debtId, ReminderKind kind, DateOnly reminderDate, CancellationToken ct = default);
+    Task<LendingTrustAdvice> GetLendingTrustAsync(
+        long ownerTelegramUserId,
+        string displayName,
+        string? telegramUsername,
+        DateOnly todayUtc,
+        CancellationToken ct = default);
 }
 
 public sealed record DebtSummary(

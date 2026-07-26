@@ -15,3 +15,4 @@ This folder captures significant technical decisions for Debtors Bot.
 | [0009](0009-i18n-uk-en.md) | Ukrainian and English localization | Accepted |
 | [0010](0010-edit-open-debts.md) | Edit open debts field-by-field | Accepted |
 | [0011](0011-portfolio-track-health.md) | Portfolio track health (on track / at risk / off track) | Accepted |
+| [0012](0012-debtor-lending-trust.md) | Debtor lending trust advice | Accepted |

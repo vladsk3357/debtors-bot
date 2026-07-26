@@ -78,24 +78,7 @@ public sealed class DebtService : IDebtService
         string? notes,
         CancellationToken ct = default)
     {
-        Debtor? debtor = null;
-        if (!string.IsNullOrWhiteSpace(telegramUsername))
-        {
-            var username = telegramUsername.Trim().TrimStart('@');
-            debtor = await _db.Debtors.FirstOrDefaultAsync(
-                d => d.OwnerTelegramUserId == ownerTelegramUserId && d.TelegramUsername == username,
-                ct);
-        }
-
-        if (debtor is null)
-        {
-            debtor = await _db.Debtors.FirstOrDefaultAsync(
-                d => d.OwnerTelegramUserId == ownerTelegramUserId
-                     && d.TelegramUsername == null
-                     && d.DisplayName == displayName,
-                ct);
-        }
-
+        var debtor = await FindDebtorAsync(ownerTelegramUserId, displayName, telegramUsername, ct);
         if (debtor is null)
         {
             debtor = new Debtor
@@ -383,6 +366,55 @@ public sealed class DebtService : IDebtService
         {
             return false;
         }
+    }
+
+    public async Task<LendingTrustAdvice> GetLendingTrustAsync(
+        long ownerTelegramUserId,
+        string displayName,
+        string? telegramUsername,
+        DateOnly todayUtc,
+        CancellationToken ct = default)
+    {
+        var debtor = await FindDebtorAsync(ownerTelegramUserId, displayName, telegramUsername, ct);
+        if (debtor is null)
+        {
+            return LendingTrustEvaluator.Evaluate([], todayUtc);
+        }
+
+        var debts = await _db.Debts
+            .AsNoTracking()
+            .Include(d => d.Payments)
+            .Where(d => d.OwnerTelegramUserId == ownerTelegramUserId && d.DebtorId == debtor.Id)
+            .ToListAsync(ct);
+
+        return LendingTrustEvaluator.Evaluate(debts, todayUtc);
+    }
+
+    private async Task<Debtor?> FindDebtorAsync(
+        long ownerTelegramUserId,
+        string displayName,
+        string? telegramUsername,
+        CancellationToken ct)
+    {
+        Debtor? debtor = null;
+        if (!string.IsNullOrWhiteSpace(telegramUsername))
+        {
+            var username = telegramUsername.Trim().TrimStart('@');
+            debtor = await _db.Debtors.FirstOrDefaultAsync(
+                d => d.OwnerTelegramUserId == ownerTelegramUserId && d.TelegramUsername == username,
+                ct);
+        }
+
+        if (debtor is null)
+        {
+            debtor = await _db.Debtors.FirstOrDefaultAsync(
+                d => d.OwnerTelegramUserId == ownerTelegramUserId
+                     && d.TelegramUsername == null
+                     && d.DisplayName == displayName.Trim(),
+                ct);
+        }
+
+        return debtor;
     }
 
     private static DebtSummary ToSummary(Debt debt)
