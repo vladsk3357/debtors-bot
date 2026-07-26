@@ -134,6 +134,25 @@ public sealed class DebtService : IDebtService
         return debts.Select(ToSummary).ToList();
     }
 
+    public async Task<IReadOnlyList<DebtorListItem>> ListDebtorsAsync(long ownerTelegramUserId, CancellationToken ct = default)
+    {
+        return await _db.Debtors
+            .AsNoTracking()
+            .Where(d => d.OwnerTelegramUserId == ownerTelegramUserId)
+            .OrderBy(d => d.DisplayName)
+            .Select(d => new DebtorListItem(d.Id, d.DisplayName, d.TelegramUsername))
+            .ToListAsync(ct);
+    }
+
+    public async Task<DebtorListItem?> GetDebtorAsync(long ownerTelegramUserId, Guid debtorId, CancellationToken ct = default)
+    {
+        return await _db.Debtors
+            .AsNoTracking()
+            .Where(d => d.Id == debtorId && d.OwnerTelegramUserId == ownerTelegramUserId)
+            .Select(d => new DebtorListItem(d.Id, d.DisplayName, d.TelegramUsername))
+            .FirstOrDefaultAsync(ct);
+    }
+
     public async Task<DebtSummary?> GetDebtAsync(long ownerTelegramUserId, Guid debtId, CancellationToken ct = default)
     {
         var debt = await _db.Debts

@@ -27,6 +27,8 @@ public interface IDebtService
         CancellationToken ct = default);
 
     Task<IReadOnlyList<DebtSummary>> ListOpenDebtsAsync(long ownerTelegramUserId, CancellationToken ct = default);
+    Task<IReadOnlyList<DebtorListItem>> ListDebtorsAsync(long ownerTelegramUserId, CancellationToken ct = default);
+    Task<DebtorListItem?> GetDebtorAsync(long ownerTelegramUserId, Guid debtorId, CancellationToken ct = default);
     Task<DebtSummary?> GetDebtAsync(long ownerTelegramUserId, Guid debtId, CancellationToken ct = default);
     Task<DebtSummary?> RecordPaymentAsync(long ownerTelegramUserId, Guid debtId, decimal amount, string? note, CancellationToken ct = default);
     Task<DebtSummary?> MarkPaidAsync(long ownerTelegramUserId, Guid debtId, CancellationToken ct = default);
@@ -40,6 +42,8 @@ public interface IDebtService
         DateOnly todayUtc,
         CancellationToken ct = default);
 }
+
+public sealed record DebtorListItem(Guid Id, string DisplayName, string? TelegramUsername);
 
 public sealed record DebtSummary(
     Guid Id,

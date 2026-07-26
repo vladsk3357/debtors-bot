@@ -418,7 +418,7 @@ public sealed class UpdateRouter
         switch (state.Step)
         {
             case WizardSteps.Debtor:
-                return WithWizardChrome(lang, _localizer.Get(LocaleKeys.AddDebtAskDebtor, lang));
+                return await AskDebtorPromptAsync(user.TelegramUserId, lang, ct);
             case WizardSteps.Amount:
             {
                 var ask = _localizer.Get(LocaleKeys.AddDebtAskAmount, lang);
@@ -466,7 +466,7 @@ public sealed class UpdateRouter
             case WizardSteps.Confirm:
                 return ConfirmAddDebt(state, lang);
             default:
-                return WithWizardChrome(lang, _localizer.Get(LocaleKeys.AddDebtAskDebtor, lang));
+                return await AskDebtorPromptAsync(user.TelegramUserId, lang, ct);
         }
     }
 
@@ -515,7 +515,75 @@ public sealed class UpdateRouter
             Step = WizardSteps.Debtor
         }, ct: ct);
 
-        return WithWizardChrome(lang, _localizer.Get(LocaleKeys.AddDebtAskDebtor, lang));
+        return await AskDebtorPromptAsync(telegramUserId, lang, ct);
+    }
+
+    private async Task<BotReply> AskDebtorPromptAsync(long ownerTelegramUserId, string lang, CancellationToken ct)
+    {
+        var reply = await AskDebtorPromptWithoutChromeAsync(ownerTelegramUserId, lang, ct);
+        return WithWizardChrome(lang, reply.Text, reply.InlineKeyboard);
+    }
+
+    private async Task<BotReply> AskDebtorPromptWithoutChromeAsync(long ownerTelegramUserId, string lang, CancellationToken ct)
+    {
+        var debtors = await _debts.ListDebtorsAsync(ownerTelegramUserId, ct);
+        return new BotReply
+        {
+            Text = _localizer.Get(LocaleKeys.AddDebtAskDebtor, lang),
+            InlineKeyboard = DebtorKeyboard(debtors)
+        };
+    }
+
+    private static IReadOnlyList<IReadOnlyList<BotButton>>? DebtorKeyboard(IReadOnlyList<DebtorListItem> debtors)
+    {
+        if (debtors.Count == 0)
+        {
+            return null;
+        }
+
+        return debtors.Select(d => new[]
+        {
+            new BotButton
+            {
+                Text = string.IsNullOrWhiteSpace(d.TelegramUsername)
+                    ? d.DisplayName
+                    : $"@{d.TelegramUsername}",
+                CallbackData = $"{CallbackData.DebtorPrefix}{d.Id}"
+            }
+        }).ToList();
+    }
+
+    private async Task<BotReply> AdvanceFromDebtorAsync(
+        Domain.Entities.User user,
+        string lang,
+        ConversationState state,
+        string displayName,
+        string? username,
+        CancellationToken ct)
+    {
+        state.Data["DisplayName"] = displayName;
+        if (!string.IsNullOrWhiteSpace(username))
+        {
+            state.Data["Username"] = username;
+        }
+        else
+        {
+            state.Data.Remove("Username");
+        }
+
+        state.Step = WizardSteps.Amount;
+        await _state.SetAsync(user.TelegramUserId, state, ct: ct);
+
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+        var trust = await _debts.GetLendingTrustAsync(
+            user.TelegramUserId,
+            displayName,
+            username,
+            today,
+            ct);
+        var trustText = FormatLendingTrust(trust, lang);
+        var askAmount = _localizer.Get(LocaleKeys.AddDebtAskAmount, lang);
+        return new BotReply { Text = $"{trustText}\n\n{askAmount}" };
     }
 
     private async Task<BotReply> ContinueAddDebtAsync(
@@ -529,10 +597,32 @@ public sealed class UpdateRouter
         {
             case WizardSteps.Debtor:
             {
+                if (update.CallbackData?.StartsWith(CallbackData.DebtorPrefix, StringComparison.Ordinal) == true)
+                {
+                    if (!Guid.TryParse(update.CallbackData[CallbackData.DebtorPrefix.Length..], out var debtorId))
+                    {
+                        return await AskDebtorPromptWithoutChromeAsync(user.TelegramUserId, lang, ct);
+                    }
+
+                    var debtor = await _debts.GetDebtorAsync(user.TelegramUserId, debtorId, ct);
+                    if (debtor is null)
+                    {
+                        return await AskDebtorPromptWithoutChromeAsync(user.TelegramUserId, lang, ct);
+                    }
+
+                    return await AdvanceFromDebtorAsync(
+                        user,
+                        lang,
+                        state,
+                        debtor.DisplayName,
+                        debtor.TelegramUsername,
+                        ct);
+                }
+
                 var raw = update.Text?.Trim();
                 if (string.IsNullOrWhiteSpace(raw))
                 {
-                    return new BotReply { Text = _localizer.Get(LocaleKeys.AddDebtAskDebtor, lang) };
+                    return await AskDebtorPromptWithoutChromeAsync(user.TelegramUserId, lang, ct);
                 }
 
                 string? username = null;
@@ -541,28 +631,13 @@ public sealed class UpdateRouter
                 {
                     username = raw.TrimStart('@');
                     displayName = username;
-                    state.Data["Username"] = username;
-                    state.Data["DisplayName"] = displayName;
                 }
                 else
                 {
                     displayName = raw;
-                    state.Data["DisplayName"] = displayName;
                 }
 
-                state.Step = WizardSteps.Amount;
-                await _state.SetAsync(user.TelegramUserId, state, ct: ct);
-
-                var today = DateOnly.FromDateTime(DateTime.UtcNow);
-                var trust = await _debts.GetLendingTrustAsync(
-                    user.TelegramUserId,
-                    displayName,
-                    username,
-                    today,
-                    ct);
-                var trustText = FormatLendingTrust(trust, lang);
-                var askAmount = _localizer.Get(LocaleKeys.AddDebtAskAmount, lang);
-                return new BotReply { Text = $"{trustText}\n\n{askAmount}" };
+                return await AdvanceFromDebtorAsync(user, lang, state, displayName, username, ct);
             }
             case WizardSteps.Amount:
             {

@@ -10,6 +10,7 @@ public static class CallbackData
     public const string CurrencyPrefix = "cur:";
     public const string InterestPrefix = "int:";
     public const string DebtPrefix = "debt:";
+    public const string DebtorPrefix = "debtor:";
     public const string PayPrefix = "pay:";
     public const string MarkPaidPrefix = "paid:";
     public const string EditPrefix = "edit:";
