@@ -1,0 +1,59 @@
+name: Build, publish and deploy to MonsterASP.NET
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-monsterasp-main
+  cancel-in-progress: true
+
+jobs:
+  build_and_deploy:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore DebtorsBot.slnx
+
+      - name: Build
+        run: dotnet build DebtorsBot.slnx --configuration Release --no-restore
+
+      # Infrastructure.Tests need Docker/Testcontainers (SQL Server); skip on Windows deploy runners.
+      - name: Test
+        run: |
+          dotnet test tests/DebtorsBot.Domain.Tests/DebtorsBot.Domain.Tests.csproj --configuration Release --no-build --verbosity normal
+          dotnet test tests/DebtorsBot.Application.Tests/DebtorsBot.Application.Tests.csproj --configuration Release --no-build --verbosity normal
+
+      - name: Restore Host for win-x86
+        run: >
+          dotnet restore src/DebtorsBot.Host/DebtorsBot.Host.csproj
+          --runtime win-x86
+
+      - name: Publish Host
+        run: >
+          dotnet publish src/DebtorsBot.Host/DebtorsBot.Host.csproj
+          --configuration Release
+          --no-restore
+          --output "${{ github.workspace }}\publish"
+          --runtime win-x86
+          --self-contained false
+
+      - name: Deploy to MonsterASP.NET via WebDeploy
+        uses: rasmusbuchholdt/simply-web-deploy@2.2.0
+        with:
+          website-name: ${{ secrets.WEBSITE_NAME }}
+          server-computer-name: ${{ secrets.SERVER_COMPUTER_NAME }}
+          server-username: ${{ secrets.SERVER_USERNAME }}
+          server-password: ${{ secrets.SERVER_PASSWORD }}
+          source-path: '\publish\'
