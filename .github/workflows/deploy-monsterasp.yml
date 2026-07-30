@@ -3,6 +3,10 @@ name: Build, publish and deploy to MonsterASP.NET
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - '.cursor/**'
   workflow_dispatch:
 
 permissions:
@@ -11,6 +15,11 @@ permissions:
 concurrency:
   group: deploy-monsterasp-main
   cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
 
 jobs:
   build_and_deploy:
@@ -23,23 +32,27 @@ jobs:
         with:
           dotnet-version: 10.0.x
 
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj', '**/Directory.Packages.props') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-
+
+      # One restore covers tests + Host (win-x86 assets for publish).
       - name: Restore
-        run: dotnet restore DebtorsBot.slnx
-
-      - name: Build
-        run: dotnet build DebtorsBot.slnx --configuration Release --no-restore
-
-      # Infrastructure.Tests need Docker/Testcontainers (SQL Server); skip on Windows deploy runners.
-      - name: Test
-        run: |
-          dotnet test tests/DebtorsBot.Domain.Tests/DebtorsBot.Domain.Tests.csproj --configuration Release --no-build --verbosity normal
-          dotnet test tests/DebtorsBot.Application.Tests/DebtorsBot.Application.Tests.csproj --configuration Release --no-build --verbosity normal
-
-      - name: Restore Host for win-x86
         run: >
-          dotnet restore src/DebtorsBot.Host/DebtorsBot.Host.csproj
+          dotnet restore DebtorsBot.slnx
           --runtime win-x86
 
+      # Infrastructure.Tests need Docker/Testcontainers; skip on Windows deploy runners.
+      - name: Test
+        run: |
+          dotnet test tests/DebtorsBot.Domain.Tests/DebtorsBot.Domain.Tests.csproj --configuration Release --no-restore --verbosity quiet
+          dotnet test tests/DebtorsBot.Application.Tests/DebtorsBot.Application.Tests.csproj --configuration Release --no-restore --verbosity quiet
+
+      # Publish builds Host; no separate solution build / second restore.
       - name: Publish Host
         run: >
           dotnet publish src/DebtorsBot.Host/DebtorsBot.Host.csproj
@@ -57,3 +70,5 @@ jobs:
           server-username: ${{ secrets.SERVER_USERNAME }}
           server-password: ${{ secrets.SERVER_PASSWORD }}
           source-path: '\publish\'
+          skip-directory-paths: '\App_Data'
+          skip-files: 'appsettings.Development.json'
