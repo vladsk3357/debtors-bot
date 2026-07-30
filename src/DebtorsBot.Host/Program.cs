@@ -1,4 +1,5 @@
 using DebtorsBot.Application;
+using DebtorsBot.Host;
 using DebtorsBot.Infrastructure;
 using DebtorsBot.Infrastructure.Telegram;
 using Hangfire;
@@ -68,9 +69,13 @@ app.MapPost("/telegram/webhook", async (
     return Results.Ok();
 });
 
+var hangfireDashboard = app.Configuration
+    .GetSection(HangfireDashboardOptions.SectionName)
+    .Get<HangfireDashboardOptions>() ?? new HangfireDashboardOptions();
+
 app.UseHangfireDashboard("/hangfire", new DashboardOptions
 {
-    Authorization = [new HangfireDashboardAuthFilter(app.Environment)]
+    Authorization = [new HangfireDashboardAuthFilter(app.Environment, hangfireDashboard)]
 });
 
 try
@@ -85,17 +90,4 @@ catch (Exception ex)
 finally
 {
     await Log.CloseAndFlushAsync();
-}
-
-internal sealed class HangfireDashboardAuthFilter : Hangfire.Dashboard.IDashboardAuthorizationFilter
-{
-    private readonly IHostEnvironment _environment;
-
-    public HangfireDashboardAuthFilter(IHostEnvironment environment)
-    {
-        _environment = environment;
-    }
-
-    public bool Authorize(Hangfire.Dashboard.DashboardContext context) =>
-        _environment.IsDevelopment();
 }

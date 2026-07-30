@@ -42,6 +42,7 @@ Health: `GET http://localhost:8080/health`
 - Copy `.env.example` → `.env` (never commit `.env`)
 - Required: `TELEGRAM_BOT_TOKEN`, `MSSQL_SA_PASSWORD`, `ConnectionStrings__SqlServer`
 - `Telegram__Mode`: `LongPolling` | `Webhook`
+- Production `/hangfire`: set `HangfireDashboard__Username` and `HangfireDashboard__Password` (Basic Auth)
 
 Verify token: `curl -4 "https://api.telegram.org/bot$TOKEN/getMe"` → `"ok":true`
 

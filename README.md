@@ -41,7 +41,7 @@ docker compose --env-file .env up --build
 4. Open Telegram, start a chat with your bot, send `/start`.
 
 Health check: `http://localhost:8080/health`  
-Hangfire dashboard (Development only): `http://localhost:8080/hangfire`
+Hangfire dashboard: `http://localhost:8080/hangfire` (open in Development; Basic Auth in Production)
 
 ## Local run (without Docker for the app)
 
@@ -85,6 +85,8 @@ Hangfire tables are not copied; the bot re-registers the hourly reminder job on 
 | `Telegram__Mode` | `LongPolling` or `Webhook` |
 | `Telegram__WebhookUrl` | Public HTTPS base URL (no path), e.g. `https://bot.example.com` |
 | `Telegram__WebhookSecret` | Random secret sent as `X-Telegram-Bot-Api-Secret-Token` |
+| `HangfireDashboard__Username` | Basic Auth username for `/hangfire` in Production |
+| `HangfireDashboard__Password` | Basic Auth password for `/hangfire` in Production |
 
 ### Production webhook (VPS)
 
@@ -98,6 +100,8 @@ Telegram__WebhookUrl=https://your-domain.example
 Telegram__WebhookSecret=long-random-string
 Telegram__BotToken=...
 ConnectionStrings__SqlServer=...
+HangfireDashboard__Username=admin
+HangfireDashboard__Password=long-random-string
 ```
 
 3. On startup the app calls `setWebhook` to `{WebhookUrl}/telegram/webhook`.
