@@ -4,12 +4,12 @@ using DebtorsBot.Infrastructure.Tests.Fixtures;
 
 namespace DebtorsBot.Infrastructure.Tests;
 
-[Collection(nameof(PostgresCollection))]
+[Collection(nameof(SqlServerCollection))]
 public sealed class DebtServiceIntegrationTests
 {
-    private readonly PostgresFixture _fx;
+    private readonly SqlServerFixture _fx;
 
-    public DebtServiceIntegrationTests(PostgresFixture fx) => _fx = fx;
+    public DebtServiceIntegrationTests(SqlServerFixture fx) => _fx = fx;
 
     [Fact]
     public async Task Create_list_and_get_are_isolated_by_owner()

@@ -7,7 +7,7 @@ alwaysApply: false
 # Telegram / wizard conventions
 
 - Hybrid UX: reply keyboard for main menu; inline buttons for enums/picks; text steps for amounts/dates/names.
-- Wizard state lives in Postgres via `IConversationStateStore`, keyed by Telegram user id, with TTL (`ExpiresAt` ~45 min).
+- Wizard state lives in SQL Server via `IConversationStateStore`, keyed by Telegram user id, with TTL (`ExpiresAt` ~45 min).
 - Support `/cancel` and ✖️ Cancel clearing state from any step.
 - Support `/back`, ⬅️ Back, and `nav:back` to move one wizard step earlier; main-menu taps interrupt and clear wizard state.
 - Callback payloads stay short and stable (`menu:`, `cur:`, `pay:`, `debt:`, … in `CallbackData`).

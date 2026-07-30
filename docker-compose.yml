@@ -1,31 +1,35 @@
 services:
-  postgres:
-    image: postgres:16-alpine
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
     environment:
-      POSTGRES_DB: debtorsbot
-      POSTGRES_USER: debtors
-      POSTGRES_PASSWORD: debtors
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Set MSSQL_SA_PASSWORD in .env}
     ports:
-      - "5432:5432"
+      - "1433:1433"
     volumes:
-      - postgres_data:/var/lib/postgresql/data
+      - sqlserver_data:/var/opt/mssql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U debtors -d debtorsbot"]
-      interval: 5s
+      test:
+        [
+          "CMD-SHELL",
+          "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q \"SELECT 1\" || exit 1"
+        ]
+      interval: 10s
       timeout: 5s
-      retries: 10
+      retries: 15
+      start_period: 30s
 
   bot:
     build:
       context: .
       dockerfile: Dockerfile
     depends_on:
-      postgres:
+      sqlserver:
         condition: service_healthy
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       ASPNETCORE_URLS: http://+:8080
-      ConnectionStrings__Postgres: Host=postgres;Port=5432;Database=debtorsbot;Username=debtors;Password=debtors
+      ConnectionStrings__SqlServer: Server=sqlserver,1433;Database=debtorsbot;User Id=sa;Password=${MSSQL_SA_PASSWORD};TrustServerCertificate=True
       Telegram__BotToken: ${TELEGRAM_BOT_TOKEN:-YOUR_BOT_TOKEN}
       Telegram__Mode: ${TELEGRAM_MODE:-LongPolling}
       Telegram__WebhookUrl: ${TELEGRAM_WEBHOOK_URL:-}
@@ -34,4 +38,4 @@ services:
       - "8080:8080"
 
 volumes:
-  postgres_data:
+  sqlserver_data:

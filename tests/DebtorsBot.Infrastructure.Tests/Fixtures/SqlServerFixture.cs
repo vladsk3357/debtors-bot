@@ -1,16 +1,13 @@
 using DebtorsBot.Infrastructure.Persistence;
 using DebtorsBot.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
-using Testcontainers.PostgreSql;
+using Testcontainers.MsSql;
 
 namespace DebtorsBot.Infrastructure.Tests.Fixtures;
 
-public sealed class PostgresFixture : IAsyncLifetime
+public sealed class SqlServerFixture : IAsyncLifetime
 {
-    private readonly PostgreSqlContainer _container = new PostgreSqlBuilder("postgres:16-alpine")
-        .WithDatabase("debtorsbot_tests")
-        .WithUsername("debtors")
-        .WithPassword("debtors")
+    private readonly MsSqlContainer _container = new MsSqlBuilder("mcr.microsoft.com/mssql/server:2022-latest")
         .Build();
 
     public string ConnectionString => _container.GetConnectionString();
@@ -27,7 +24,7 @@ public sealed class PostgresFixture : IAsyncLifetime
     public AppDbContext CreateDbContext()
     {
         var options = new DbContextOptionsBuilder<AppDbContext>()
-            .UseNpgsql(ConnectionString)
+            .UseSqlServer(ConnectionString)
             .Options;
         return new AppDbContext(options);
     }
@@ -53,10 +50,16 @@ public sealed class PostgresFixture : IAsyncLifetime
         await using var db = CreateDbContext();
         await db.Database.ExecuteSqlRawAsync(
             """
-            TRUNCATE TABLE conversation_states, reminder_logs, payments, debt_installments, debts, debtors, users CASCADE
+            DELETE FROM conversation_states;
+            DELETE FROM reminder_logs;
+            DELETE FROM payments;
+            DELETE FROM debt_installments;
+            DELETE FROM debts;
+            DELETE FROM debtors;
+            DELETE FROM users;
             """);
     }
 }
 
-[CollectionDefinition(nameof(PostgresCollection))]
-public sealed class PostgresCollection : ICollectionFixture<PostgresFixture>;
+[CollectionDefinition(nameof(SqlServerCollection))]
+public sealed class SqlServerCollection : ICollectionFixture<SqlServerFixture>;

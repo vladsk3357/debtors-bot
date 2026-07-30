@@ -25,7 +25,7 @@ public sealed class AppDbContext : DbContext
             e.ToTable("conversation_states");
             e.HasKey(x => x.TelegramUserId);
             e.Property(x => x.TelegramUserId).ValueGeneratedNever();
-            e.Property(x => x.Payload).HasColumnType("jsonb").IsRequired();
+            e.Property(x => x.Payload).HasColumnType("nvarchar(max)").IsRequired();
             e.HasIndex(x => x.ExpiresAt);
         });
 
@@ -33,6 +33,7 @@ public sealed class AppDbContext : DbContext
         {
             e.ToTable("users");
             e.HasKey(x => x.TelegramUserId);
+            e.Property(x => x.TelegramUserId).ValueGeneratedNever();
             e.Property(x => x.Language).HasMaxLength(8);
             e.Property(x => x.TimeZone).HasMaxLength(64).IsRequired();
             e.Property(x => x.ReminderHourLocal).HasDefaultValue(9);

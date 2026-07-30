@@ -1,6 +1,6 @@
 # ADR 0002: Postgres as source of truth; Supabase optional later
 
-- Status: Accepted
+- Status: Superseded by [0019](0019-sql-server-database.md)
 - Date: 2026-07-26
 
 ## Context

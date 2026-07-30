@@ -1,7 +1,7 @@
 ---
 name: add-wizard-step
 description: >-
-  Adds or changes a Postgres-backed Telegram wizard step in Debtors Bot
+  Adds or changes a SQL Server–backed Telegram wizard step in Debtors Bot
   (UpdateRouter, ConversationState, CallbackData, LocaleKeys, en/uk strings).
   Use when adding bot dialog steps, wizard flows, inline callbacks, or /cancel behavior.
 ---

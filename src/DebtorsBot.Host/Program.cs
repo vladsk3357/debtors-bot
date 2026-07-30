@@ -20,10 +20,10 @@ builder.Host.UseSerilog();
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 
-var postgres = builder.Configuration.GetConnectionString("Postgres")!;
+var sqlServer = builder.Configuration.GetConnectionString("SqlServer")!;
 
 builder.Services.AddHealthChecks()
-    .AddNpgSql(postgres, name: "postgres");
+    .AddSqlServer(sqlServer, name: "sqlserver");
 
 var app = builder.Build();
 

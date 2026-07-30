@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace DebtorsBot.Infrastructure.Persistence;
 
-public sealed class PostgresConversationStateStore : IConversationStateStore
+public sealed class EfConversationStateStore : IConversationStateStore
 {
     private static readonly TimeSpan DefaultTtl = TimeSpan.FromMinutes(45);
     private static readonly JsonSerializerOptions JsonOptions = new()
@@ -14,7 +14,7 @@ public sealed class PostgresConversationStateStore : IConversationStateStore
 
     private readonly AppDbContext _db;
 
-    public PostgresConversationStateStore(AppDbContext db)
+    public EfConversationStateStore(AppDbContext db)
     {
         _db = db;
     }

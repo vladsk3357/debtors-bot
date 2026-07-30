@@ -9,7 +9,7 @@ The bot needs multi-step forms (add debt, record payment) and a stable Telegram 
 
 ## Decision
 
-Use the official **`Telegram.Bot`** client plus a **small custom Postgres-backed wizard FSM** in application code (`UpdateRouter` + `ConversationState`; see ADR 0018).
+Use the official **`Telegram.Bot`** client plus a **small custom wizard FSM** in application code (`UpdateRouter` + `ConversationState`; see ADR 0018 / 0019).
 
 Avoid heavy or early-stage bot frameworks for v1.
 

@@ -6,8 +6,9 @@ alwaysApply: false
 
 # Docker
 
-- Keep host port `5432` (Postgres) unless the user asks otherwise.
-- Bot talks to Postgres by Compose DNS name `postgres`, not `localhost`.
+- Keep host port `1433` (SQL Server) unless the user asks otherwise.
+- Bot talks to SQL Server by Compose DNS name `sqlserver`, not `localhost`.
 - `.dockerignore` must exclude `**/bin`, `**/obj`, `.env`, and git metadata so restores stay clean.
 - Publish stage should restore as needed; avoid brittle `--no-restore` after copying full source.
 - Document new env vars in `.env.example` and README/`AGENTS.md`.
+- `MSSQL_SA_PASSWORD` must meet SQL Server complexity rules; never commit real passwords.

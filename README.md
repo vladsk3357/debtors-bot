@@ -6,7 +6,7 @@ ASP.NET Core Minimal API Telegram bot for tracking personal debts: who owes you,
 
 - .NET 10 / ASP.NET Core Minimal API
 - Telegram.Bot (long polling in Development, webhook in Production)
-- PostgreSQL + EF Core (ledger, wizard FSM, Hangfire storage)
+- SQL Server + EF Core (ledger, wizard FSM, Hangfire storage)
 - Hangfire (hourly reminder sweep)
 - Ukrainian + English + Surzhyk UI
 
@@ -24,11 +24,12 @@ ASP.NET Core Minimal API Telegram bot for tracking personal debts: who owes you,
 ## Quick start (Docker)
 
 1. Create a bot with [@BotFather](https://t.me/BotFather) and copy the token.
-2. Copy env file and set the token:
+2. Copy env file and set the token and a strong SQL Server SA password:
 
 ```bash
 cp .env.example .env
 # edit TELEGRAM_BOT_TOKEN=...
+# edit MSSQL_SA_PASSWORD=... (must meet SQL Server complexity rules)
 ```
 
 3. Start everything:
@@ -44,26 +45,42 @@ Hangfire dashboard (Development only): `http://localhost:8080/hangfire`
 
 ## Local run (without Docker for the app)
 
-Start Postgres:
+Start SQL Server:
 
 ```bash
-docker compose up -d postgres
+docker compose --env-file .env up -d sqlserver
 ```
 
 Configure `src/DebtorsBot.Host/appsettings.Development.json` or environment variables, then:
 
 ```bash
 export Telegram__BotToken=123456:ABC...
+export ConnectionStrings__SqlServer='Server=localhost,1433;Database=debtorsbot;User Id=sa;Password=YOUR_SA_PASSWORD;TrustServerCertificate=True'
 dotnet run --project src/DebtorsBot.Host
 ```
 
 EF migrations apply automatically on startup.
 
+### Migrating data from Postgres
+
+If you still have a Postgres volume with ledger data:
+
+```bash
+docker compose --env-file .env up -d sqlserver
+# start old Postgres once if the volume still exists (image postgres:16-alpine, port 5432)
+dotnet run --project tools/DebtorsBot.MigrateToSqlServer -- \
+  --postgres "Host=localhost;Port=5432;Database=debtorsbot;Username=debtors;Password=debtors" \
+  --sqlserver "Server=localhost,1433;Database=debtorsbot;User Id=sa;Password=YOUR_SA_PASSWORD;TrustServerCertificate=True"
+```
+
+Hangfire tables are not copied; the bot re-registers the hourly reminder job on startup.
+
 ## Configuration
 
 | Setting | Description |
 | --- | --- |
-| `ConnectionStrings__Postgres` | Npgsql connection string |
+| `ConnectionStrings__SqlServer` | SQL Server connection string |
+| `MSSQL_SA_PASSWORD` | SA password for Compose SQL Server (strong password required) |
 | `Telegram__BotToken` | BotFather token |
 | `Telegram__Mode` | `LongPolling` or `Webhook` |
 | `Telegram__WebhookUrl` | Public HTTPS base URL (no path), e.g. `https://bot.example.com` |
@@ -80,6 +97,7 @@ Telegram__Mode=Webhook
 Telegram__WebhookUrl=https://your-domain.example
 Telegram__WebhookSecret=long-random-string
 Telegram__BotToken=...
+ConnectionStrings__SqlServer=...
 ```
 
 3. On startup the app calls `setWebhook` to `{WebhookUrl}/telegram/webhook`.
@@ -94,6 +112,8 @@ src/
   DebtorsBot.Application/    Update router, wizards, abstractions
   DebtorsBot.Domain/         Entities and balance rules
   DebtorsBot.Infrastructure/ EF Core, Telegram, Hangfire
+tools/
+  DebtorsBot.MigrateToSqlServer/  One-shot Postgres → SQL Server copy
 docs/adr/                    Architecture Decision Records
 ```
 
@@ -107,7 +127,7 @@ Agent guidance: [AGENTS.md](AGENTS.md), Cursor rules in `.cursor/rules/`, skills
 - `/add` — add debt
 - `/debts` — list open debts
 - `/pay` — record payment
-- `/history` — per-debtor ledger (open + closed debts)
+- `/history` — per-debtor history ledger (open + closed debts)
 - `/find` — filter debts and export CSV
 - `/health` or `/status` — portfolio on track / at risk / off track
 - `/settings` — language, default currency, default interest
@@ -125,10 +145,6 @@ remaining = totalOwed - sum(payments)
 - `None` → fee 0
 - `FixedFee` → add `FeeAmount` once at creation
 - `PercentOfPrincipal` → add `principal * rate / 100` once at creation
-
-## Supabase later
-
-Use the same app with a Supabase Postgres connection string (`ConnectionStrings__Postgres`). No Supabase Auth/Realtime client is required; Telegram owns identity.
 
 ## License
 

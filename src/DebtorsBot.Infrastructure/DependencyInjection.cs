@@ -6,7 +6,7 @@ using DebtorsBot.Infrastructure.Persistence;
 using DebtorsBot.Infrastructure.Services;
 using DebtorsBot.Infrastructure.Telegram;
 using Hangfire;
-using Hangfire.PostgreSql;
+using Hangfire.SqlServer;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -22,12 +22,12 @@ public static class DependencyInjection
     {
         services.Configure<TelegramOptions>(configuration.GetSection(TelegramOptions.SectionName));
 
-        var postgres = configuration.GetConnectionString("Postgres")
-                       ?? throw new InvalidOperationException("ConnectionStrings:Postgres is required");
+        var sqlServer = configuration.GetConnectionString("SqlServer")
+                        ?? throw new InvalidOperationException("ConnectionStrings:SqlServer is required");
 
-        services.AddDbContext<AppDbContext>(options => options.UseNpgsql(postgres));
+        services.AddDbContext<AppDbContext>(options => options.UseSqlServer(sqlServer));
 
-        services.AddScoped<IConversationStateStore, PostgresConversationStateStore>();
+        services.AddScoped<IConversationStateStore, EfConversationStateStore>();
         services.AddSingleton<IBotLocalizer, JsonBotLocalizer>();
 
         services.AddScoped<IUserService, UserService>();
@@ -43,7 +43,7 @@ public static class DependencyInjection
             .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
             .UseSimpleAssemblyNameTypeSerializer()
             .UseRecommendedSerializerSettings()
-            .UsePostgreSqlStorage(options => options.UseNpgsqlConnection(postgres)));
+            .UseSqlServerStorage(sqlServer));
 
         services.AddHangfireServer();
 

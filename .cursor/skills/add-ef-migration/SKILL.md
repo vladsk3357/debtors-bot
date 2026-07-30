@@ -1,7 +1,7 @@
 ---
 name: add-ef-migration
 description: >-
-  Creates and applies EF Core Postgres migrations for Debtors Bot.
+  Creates and applies EF Core SQL Server migrations for Debtors Bot.
   Use when changing entities, AppDbContext, schema, or when the user asks for a migration.
 ---
 

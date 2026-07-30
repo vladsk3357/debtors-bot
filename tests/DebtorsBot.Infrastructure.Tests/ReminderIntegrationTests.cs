@@ -4,12 +4,12 @@ using DebtorsBot.Infrastructure.Tests.Fixtures;
 
 namespace DebtorsBot.Infrastructure.Tests;
 
-[Collection(nameof(PostgresCollection))]
+[Collection(nameof(SqlServerCollection))]
 public sealed class ReminderIntegrationTests
 {
-    private readonly PostgresFixture _fx;
+    private readonly SqlServerFixture _fx;
 
-    public ReminderIntegrationTests(PostgresFixture fx) => _fx = fx;
+    public ReminderIntegrationTests(SqlServerFixture fx) => _fx = fx;
 
     [Fact]
     public async Task GetReminderCandidates_respects_mute_hour_and_effective_due()

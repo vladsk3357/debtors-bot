@@ -5,19 +5,19 @@ using Microsoft.EntityFrameworkCore;
 
 namespace DebtorsBot.Infrastructure.Tests;
 
-[Collection(nameof(PostgresCollection))]
-public sealed class PostgresConversationStateStoreTests
+[Collection(nameof(SqlServerCollection))]
+public sealed class EfConversationStateStoreTests
 {
-    private readonly PostgresFixture _fx;
+    private readonly SqlServerFixture _fx;
 
-    public PostgresConversationStateStoreTests(PostgresFixture fx) => _fx = fx;
+    public EfConversationStateStoreTests(SqlServerFixture fx) => _fx = fx;
 
     [Fact]
     public async Task Set_get_and_clear_roundtrip_per_user()
     {
         await _fx.ResetAsync();
         await using var db = _fx.CreateDbContext();
-        var store = new PostgresConversationStateStore(db);
+        var store = new EfConversationStateStore(db);
 
         const long userA = 42;
         const long userB = 43;
@@ -52,7 +52,7 @@ public sealed class PostgresConversationStateStoreTests
     {
         await _fx.ResetAsync();
         await using var db = _fx.CreateDbContext();
-        var store = new PostgresConversationStateStore(db);
+        var store = new EfConversationStateStore(db);
 
         const long userId = 99;
         await store.SetAsync(

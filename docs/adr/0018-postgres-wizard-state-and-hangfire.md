@@ -1,29 +1,29 @@
-# ADR 0018: Postgres for wizard state and Hangfire job storage
+# ADR 0018: Single DB for wizard state and Hangfire job storage
 
-- Status: Accepted
+- Status: Accepted (updated by [0019](0019-sql-server-database.md))
 - Date: 2026-07-30
 - Supersedes: [0003](0003-redis-wizard-state-and-hangfire.md)
 
 ## Context
 
-Compose and PaaS hosting are simpler with one database. Redis was only used for short-lived wizard FSM state and Hangfire storage; ledger data already lived in Postgres. ADR 0003 had already noted a Postgres-only path as viable.
+Compose and PaaS hosting are simpler with one database. Redis was only used for short-lived wizard FSM state and Hangfire storage; ledger data already lived in the app DB. ADR 0003 had already noted a single-DB path as viable.
 
 ## Decision
 
-Use the existing Postgres database for:
+Use the application database (originally Postgres; now SQL Server per ADR 0019) for:
 
 1. Conversation/wizard FSM state in table `conversation_states` (keyed by Telegram user id, `ExpiresAt` ~45 minutes, lazy expiry on read)
-2. Hangfire storage via `Hangfire.PostgreSql` (schema `hangfire`) for the hourly reminder sweep (ADR 0014)
+2. Hangfire storage on the same instance for the hourly reminder sweep (ADR 0014) — `Hangfire.SqlServer` after ADR 0019
 
-Durable business data (debts, payments, reminder send log) stays in the same Postgres instance. Reminder dedupe continues to use `reminder_logs`.
+Durable business data (debts, payments, reminder send log) stays in the same database. Reminder dedupe continues to use `reminder_logs`.
 
 Redis is removed from the stack.
 
 ## Consequences
 
-- Compose and health checks need only Postgres.
+- Compose and health checks need only the application database.
 - Ephemeral wizard/job metadata shares the ledger database.
-- Losing Postgres drops both ledger and in-progress wizards/Hangfire metadata.
+- Losing the DB drops both ledger and in-progress wizards/Hangfire metadata.
 - Wizard abandonment still self-cleans via `ExpiresAt` (checked on get).
 
 ## Alternatives considered
