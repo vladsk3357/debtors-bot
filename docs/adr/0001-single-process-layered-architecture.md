@@ -14,7 +14,7 @@ Ship one ASP.NET Core Minimal API process with four projects:
 - `DebtorsBot.Host` — composition root, HTTP, health
 - `DebtorsBot.Application` — update routing, wizards, use-case orchestration
 - `DebtorsBot.Domain` — entities and balance rules
-- `DebtorsBot.Infrastructure` — EF Core, Redis, Telegram.Bot, Hangfire
+- `DebtorsBot.Infrastructure` — EF Core, Telegram.Bot, Hangfire
 
 Telegram transport (long polling vs webhook) is a config switch over the same handlers.
 

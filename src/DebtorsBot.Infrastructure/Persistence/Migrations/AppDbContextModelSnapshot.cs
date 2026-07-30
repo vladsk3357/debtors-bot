@@ -256,6 +256,29 @@ namespace DebtorsBot.Infrastructure.Persistence.Migrations
                     b.ToTable("users", (string)null);
                 });
 
+            modelBuilder.Entity("DebtorsBot.Infrastructure.Persistence.ConversationStateRecord", b =>
+                {
+                    b.Property<long>("TelegramUserId")
+                        .ValueGeneratedNever()
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Payload")
+                        .IsRequired()
+                        .HasColumnType("jsonb");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("TelegramUserId");
+
+                    b.HasIndex("ExpiresAt");
+
+                    b.ToTable("conversation_states", (string)null);
+                });
+
             modelBuilder.Entity("DebtorsBot.Domain.Entities.Debt", b =>
                 {
                     b.HasOne("DebtorsBot.Domain.Entities.Debtor", "Debtor")

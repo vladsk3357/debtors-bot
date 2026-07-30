@@ -21,11 +21,9 @@ builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 
 var postgres = builder.Configuration.GetConnectionString("Postgres")!;
-var redis = builder.Configuration.GetConnectionString("Redis")!;
 
 builder.Services.AddHealthChecks()
-    .AddNpgSql(postgres, name: "postgres")
-    .AddRedis(redis, name: "redis");
+    .AddNpgSql(postgres, name: "postgres");
 
 var app = builder.Build();
 

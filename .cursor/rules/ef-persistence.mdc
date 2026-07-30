@@ -12,4 +12,4 @@ alwaysApply: false
 - Owner isolation columns (`OwnerTelegramUserId`) stay required on debtors/debts.
 - Reminder dedupe uniqueness: `(DebtId, Kind, ReminderDate)` on `reminder_logs`.
 - Decimal money fields use explicit precision (18,2) / rates (18,4).
-- Do not store wizard/FSM state in Postgres — that belongs in Redis.
+- Wizard/FSM state uses `conversation_states` (ephemeral; `ExpiresAt`); Hangfire uses schema `hangfire` (not EF-migrated).

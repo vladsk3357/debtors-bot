@@ -3,17 +3,15 @@ using DebtorsBot.Application.Localization;
 using DebtorsBot.Infrastructure.Jobs;
 using DebtorsBot.Infrastructure.Localization;
 using DebtorsBot.Infrastructure.Persistence;
-using DebtorsBot.Infrastructure.Redis;
 using DebtorsBot.Infrastructure.Services;
 using DebtorsBot.Infrastructure.Telegram;
 using Hangfire;
-using Hangfire.Redis.StackExchange;
+using Hangfire.PostgreSql;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using StackExchange.Redis;
 using Telegram.Bot;
 
 namespace DebtorsBot.Infrastructure;
@@ -26,13 +24,10 @@ public static class DependencyInjection
 
         var postgres = configuration.GetConnectionString("Postgres")
                        ?? throw new InvalidOperationException("ConnectionStrings:Postgres is required");
-        var redis = configuration.GetConnectionString("Redis")
-                    ?? throw new InvalidOperationException("ConnectionStrings:Redis is required");
 
         services.AddDbContext<AppDbContext>(options => options.UseNpgsql(postgres));
 
-        services.AddSingleton<IConnectionMultiplexer>(_ => ConnectionMultiplexer.Connect(redis));
-        services.AddSingleton<IConversationStateStore, RedisConversationStateStore>();
+        services.AddScoped<IConversationStateStore, PostgresConversationStateStore>();
         services.AddSingleton<IBotLocalizer, JsonBotLocalizer>();
 
         services.AddScoped<IUserService, UserService>();
@@ -48,7 +43,7 @@ public static class DependencyInjection
             .SetDataCompatibilityLevel(CompatibilityLevel.Version_180)
             .UseSimpleAssemblyNameTypeSerializer()
             .UseRecommendedSerializerSettings()
-            .UseRedisStorage(redis));
+            .UsePostgreSqlStorage(options => options.UseNpgsqlConnection(postgres)));
 
         services.AddHangfireServer();
 

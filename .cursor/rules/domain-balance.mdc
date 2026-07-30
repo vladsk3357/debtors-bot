@@ -10,4 +10,4 @@ alwaysApply: false
 - Interest modes: `None`, `FixedFee`, `PercentOfPrincipal` — applied once at debt creation (not compound).
 - Debt statuses: `Open`, `PartiallyPaid`, `Paid`, `Cancelled`. Track health: `OnTrack`, `AtRisk`, `OffTrack` via `DebtHealthEvaluator` against `DebtSchedule.EffectiveDueOn` (next unpaid installment, else `PromisedOn ?? DueOn`). Lending trust: `Unknown` / `WorthIt` / `Caution` / `NotRecommended` via `LendingTrustEvaluator` (advisory; separate from schedule health; lateness still uses contractual `DueOn`). Use exhaustive `switch` with `never` default for new enums.
 - Debtor entities hold identity only (display name / username), not interest terms.
-- Keep Domain free of EF, Redis, and Telegram types.
+- Keep Domain free of EF, Hangfire, and Telegram types.

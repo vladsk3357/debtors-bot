@@ -9,7 +9,7 @@ The bot needs multi-step forms (add debt, record payment) and a stable Telegram 
 
 ## Decision
 
-Use the official **`Telegram.Bot`** client plus a **small custom Redis-backed wizard FSM** in application code (`UpdateRouter` + `ConversationState`).
+Use the official **`Telegram.Bot`** client plus a **small custom Postgres-backed wizard FSM** in application code (`UpdateRouter` + `ConversationState`; see ADR 0018).
 
 Avoid heavy or early-stage bot frameworks for v1.
 
@@ -23,4 +23,4 @@ Avoid heavy or early-stage bot frameworks for v1.
 
 - **Tebot / Orleans grains** — powerful isolation, too heavy for this app.
 - **TeleFlow / MinimalTelegramBot alphas** — faster FSM demos, weaker long-term certainty.
-- **Controller-attribute conversation libraries** — less control over Redis TTL and hybrid keyboards.
+- **Controller-attribute conversation libraries** — less control over FSM TTL and hybrid keyboards.

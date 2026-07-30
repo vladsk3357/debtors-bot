@@ -53,7 +53,7 @@ public sealed class PostgresFixture : IAsyncLifetime
         await using var db = CreateDbContext();
         await db.Database.ExecuteSqlRawAsync(
             """
-            TRUNCATE TABLE reminder_logs, payments, debt_installments, debts, debtors, users CASCADE
+            TRUNCATE TABLE conversation_states, reminder_logs, payments, debt_installments, debts, debtors, users CASCADE
             """);
     }
 }

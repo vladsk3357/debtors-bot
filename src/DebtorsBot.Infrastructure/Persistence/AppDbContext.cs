@@ -16,9 +16,19 @@ public sealed class AppDbContext : DbContext
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<DebtInstallment> DebtInstallments => Set<DebtInstallment>();
     public DbSet<ReminderLog> ReminderLogs => Set<ReminderLog>();
+    public DbSet<ConversationStateRecord> ConversationStates => Set<ConversationStateRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<ConversationStateRecord>(e =>
+        {
+            e.ToTable("conversation_states");
+            e.HasKey(x => x.TelegramUserId);
+            e.Property(x => x.TelegramUserId).ValueGeneratedNever();
+            e.Property(x => x.Payload).HasColumnType("jsonb").IsRequired();
+            e.HasIndex(x => x.ExpiresAt);
+        });
+
         modelBuilder.Entity<User>(e =>
         {
             e.ToTable("users");

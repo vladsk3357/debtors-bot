@@ -34,4 +34,4 @@ description: >-
 ## Do not
 
 - Commit `.env`
-- Change host ports away from 5432/6379 unless asked
+- Change host port away from 5432 unless asked

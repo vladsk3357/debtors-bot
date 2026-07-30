@@ -11,7 +11,7 @@ Users need to write off or forgive an open debt without deleting its payment led
 
 1. **Cancel debt:** allowed for `Open` / `PartiallyPaid` only. Set `Status = Cancelled`; keep all payments; remaining is forgiven. No un-cancel. Cancelled debts stay visible in per-debtor history (ADR 0013) and remain read-only for term edits and payments.
 2. **Payment corrections:** edit amount/date/method/note and hard-delete (with confirm) for debts that are `Open`, `PartiallyPaid`, or `Paid`. Reject corrections on `Cancelled`. After mutate, recalculate status via `DebtBalanceCalculator.ResolveStatus` (may reopen `Paid` → `Open` / `PartiallyPaid`).
-3. UX: debt details → Cancel (confirm Yes/No, no Redis wizard) or Fix payments → pick payment → field menu / delete confirm (`PaymentCorrectionWizard`).
+3. UX: debt details → Cancel (confirm Yes/No, no wizard state) or Fix payments → pick payment → field menu / delete confirm (`PaymentCorrectionWizard`).
 4. Persist via `IDebtService.CancelDebtAsync` / `UpdatePaymentAsync` / `DeletePaymentAsync`; expose `PaymentLine.Id` for callbacks.
 
 ## Consequences

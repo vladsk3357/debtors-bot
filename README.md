@@ -6,8 +6,7 @@ ASP.NET Core Minimal API Telegram bot for tracking personal debts: who owes you,
 
 - .NET 10 / ASP.NET Core Minimal API
 - Telegram.Bot (long polling in Development, webhook in Production)
-- PostgreSQL + EF Core
-- Redis (conversation wizard state + Hangfire storage)
+- PostgreSQL + EF Core (ledger, wizard FSM, Hangfire storage)
 - Hangfire (hourly reminder sweep)
 - Ukrainian + English + Surzhyk UI
 
@@ -45,10 +44,10 @@ Hangfire dashboard (Development only): `http://localhost:8080/hangfire`
 
 ## Local run (without Docker for the app)
 
-Start Postgres + Redis:
+Start Postgres:
 
 ```bash
-docker compose up -d postgres redis
+docker compose up -d postgres
 ```
 
 Configure `src/DebtorsBot.Host/appsettings.Development.json` or environment variables, then:
@@ -65,7 +64,6 @@ EF migrations apply automatically on startup.
 | Setting | Description |
 | --- | --- |
 | `ConnectionStrings__Postgres` | Npgsql connection string |
-| `ConnectionStrings__Redis` | Redis endpoint |
 | `Telegram__BotToken` | BotFather token |
 | `Telegram__Mode` | `LongPolling` or `Webhook` |
 | `Telegram__WebhookUrl` | Public HTTPS base URL (no path), e.g. `https://bot.example.com` |
@@ -95,7 +93,7 @@ src/
   DebtorsBot.Host/           Minimal API host, health, webhook endpoint
   DebtorsBot.Application/    Update router, wizards, abstractions
   DebtorsBot.Domain/         Entities and balance rules
-  DebtorsBot.Infrastructure/ EF Core, Redis, Telegram, Hangfire
+  DebtorsBot.Infrastructure/ EF Core, Telegram, Hangfire
 docs/adr/                    Architecture Decision Records
 ```
 

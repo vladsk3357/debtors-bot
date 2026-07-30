@@ -1,6 +1,6 @@
 # ADR 0003: Redis for wizard state and Hangfire job storage
 
-- Status: Accepted
+- Status: Superseded by [0018](0018-postgres-wizard-state-and-hangfire.md)
 - Date: 2026-07-26
 
 ## Context
@@ -24,5 +24,5 @@ Durable business data (debts, payments, reminder send log) stays in Postgres. Re
 
 ## Alternatives considered
 
-- **Postgres-only for wizard state and jobs** — viable, but TTL conversation state and Hangfire-on-Redis matched preferences and kept ephemeral data out of the ledger DB.
+- **Postgres-only for wizard state and jobs** — viable, but TTL conversation state and Hangfire-on-Redis matched preferences and kept ephemeral data out of the ledger DB. Chosen later in ADR 0018 for simpler hosting.
 - **In-memory wizard state** — rejected; breaks on restart and cannot span instances later.

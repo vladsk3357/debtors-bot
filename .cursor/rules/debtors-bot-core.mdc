@@ -7,8 +7,8 @@ alwaysApply: true
 
 - Follow `AGENTS.md` and accepted ADRs under `docs/adr/`. Do not silently reverse ADR decisions.
 - Never commit `.env`, bot tokens, or connection passwords. Use `.env.example` for templates only.
-- Keep layers: Host thin; Application for wizards/routing; Domain for entities/rules; Infrastructure for EF/Redis/Telegram/Hangfire.
+- Keep layers: Host thin; Application for wizards/routing; Domain for entities/rules; Infrastructure for EF/Telegram/Hangfire.
 - Every debt/debtor/payment query must filter by `OwnerTelegramUserId` from the Telegram update.
 - Do not message debtors or add group-chat features unless the user explicitly expands scope and an ADR is updated.
-- Prefer the existing custom Redis wizard FSM + `Telegram.Bot`. Do not introduce Orleans/TeleFlow/etc. without an explicit request.
+- Prefer the existing custom Postgres wizard FSM + `Telegram.Bot`. Do not introduce Orleans/TeleFlow/etc. without an explicit request.
 - User-facing copy must exist in `en`, `uk`, and `sur` (`JsonBotLocalizer` / `LocaleKeys`).
