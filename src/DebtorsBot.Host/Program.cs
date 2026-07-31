@@ -6,22 +6,32 @@ using Hangfire;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Options;
 using Serilog;
+using Serilog.Sinks.MSSqlServer;
 using Telegram.Bot.Types;
 
 var builder = WebApplication.CreateBuilder(args);
+
+var sqlServer = builder.Configuration.GetConnectionString("SqlServer")
+                ?? throw new InvalidOperationException("ConnectionStrings:SqlServer is required");
 
 Log.Logger = new LoggerConfiguration()
     .ReadFrom.Configuration(builder.Configuration)
     .Enrich.FromLogContext()
     .WriteTo.Console()
+    .WriteTo.MSSqlServer(
+        connectionString: sqlServer,
+        sinkOptions: new MSSqlServerSinkOptions
+        {
+            TableName = "AppLogs",
+            SchemaName = "dbo",
+            AutoCreateSqlTable = true
+        })
     .CreateLogger();
 
 builder.Host.UseSerilog();
 
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
-
-var sqlServer = builder.Configuration.GetConnectionString("SqlServer")!;
 
 builder.Services.AddHealthChecks()
     .AddSqlServer(sqlServer, name: "sqlserver");
