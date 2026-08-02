@@ -71,8 +71,11 @@ public static class DependencyInjection
     {
         var recurringJobs = app.Services.GetRequiredService<IRecurringJobManager>();
         recurringJobs.AddOrUpdate<DebtReminderJob>(
-            "debt-reminders-daily",
+            "debt-reminders-hourly",
             job => job.RunAsync(),
-            Cron.Hourly());
+            Cron.Hourly(),
+            new RecurringJobOptions { TimeZone = TimeZoneInfo.Utc });
+        // Remove pre-timezone daily id if it still exists in storage.
+        recurringJobs.RemoveIfExists("debt-reminders-daily");
     }
 }

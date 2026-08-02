@@ -47,9 +47,15 @@ public sealed class ReminderIntegrationTests
             Assert.Equal(DebtScheduleSource.Promised, match.ScheduleSource);
             Assert.Equal(new DateOnly(2026, 7, 26), match.DueOn);
 
+            // Same-day catch-up: still eligible after the preferred hour (dedupe is separate).
             var utcAtTen = new DateTimeOffset(2026, 7, 26, 10, 0, 0, TimeSpan.Zero);
-            Assert.DoesNotContain(
+            Assert.Contains(
                 await debts.GetReminderCandidatesAsync(utcAtTen),
+                c => c.DebtId == debtId);
+
+            var utcAtEight = new DateTimeOffset(2026, 7, 26, 8, 0, 0, TimeSpan.Zero);
+            Assert.DoesNotContain(
+                await debts.GetReminderCandidatesAsync(utcAtEight),
                 c => c.DebtId == debtId);
         });
 

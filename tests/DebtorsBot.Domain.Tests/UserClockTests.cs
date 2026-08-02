@@ -41,4 +41,14 @@ public class UserClockTests
         Assert.Equal(TimeZoneInfo.Utc, UserClock.ResolveTimeZone(null));
         Assert.Equal(TimeZoneInfo.Utc, UserClock.ResolveTimeZone(""));
     }
+
+    [Fact]
+    public void EuropeMadrid_ResolvesAndShiftsHour()
+    {
+        // Madrid is UTC+2 in summer; 07:00 UTC = 09:00 local.
+        var utcNow = new DateTimeOffset(2026, 7, 26, 7, 0, 0, TimeSpan.Zero);
+        Assert.Equal(new DateOnly(2026, 7, 26), UserClock.GetLocalDate("Europe/Madrid", utcNow));
+        Assert.Equal(9, UserClock.GetLocalHour("Europe/Madrid", utcNow));
+        Assert.NotEqual(TimeZoneInfo.Utc, UserClock.ResolveTimeZone("Europe/Madrid"));
+    }
 }

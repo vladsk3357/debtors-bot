@@ -26,6 +26,10 @@ public static class ReminderClassifier
         return null;
     }
 
+    /// <summary>
+    /// True from the preferred local hour onward (same calendar day).
+    /// Exact-hour matching misses the day when Hangfire runs late; <c>reminder_logs</c> dedupes repeats.
+    /// </summary>
     public static bool ShouldSendThisHour(
         bool remindersMuted,
         int reminderHourLocal,
@@ -36,6 +40,6 @@ public static class ReminderClassifier
             return false;
         }
 
-        return currentLocalHour == reminderHourLocal;
+        return currentLocalHour >= reminderHourLocal;
     }
 }

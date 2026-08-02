@@ -37,7 +37,8 @@ public class ReminderClassifierTests
     public void ShouldSendThisHour_RespectsMuteAndHour()
     {
         Assert.False(ReminderClassifier.ShouldSendThisHour(remindersMuted: true, reminderHourLocal: 9, currentLocalHour: 9));
-        Assert.False(ReminderClassifier.ShouldSendThisHour(remindersMuted: false, reminderHourLocal: 9, currentLocalHour: 10));
+        Assert.False(ReminderClassifier.ShouldSendThisHour(remindersMuted: false, reminderHourLocal: 9, currentLocalHour: 8));
         Assert.True(ReminderClassifier.ShouldSendThisHour(remindersMuted: false, reminderHourLocal: 9, currentLocalHour: 9));
+        Assert.True(ReminderClassifier.ShouldSendThisHour(remindersMuted: false, reminderHourLocal: 9, currentLocalHour: 10));
     }
 }
