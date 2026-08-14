@@ -15,7 +15,8 @@ export MSSQL_SA_PASSWORD="${MSSQL_SA_PASSWORD:-Dev_strong_Password1}"
 
 echo "==> Ensuring Docker daemon is running"
 if ! docker info >/dev/null 2>&1; then
-  sudo dockerd >/tmp/dockerd.log 2>&1 &
+  # setsid detaches dockerd into its own session so it survives this script returning.
+  sudo bash -c 'setsid dockerd >/tmp/dockerd.log 2>&1 </dev/null &'
   for _ in $(seq 1 30); do
     docker info >/dev/null 2>&1 && break
     sleep 1
